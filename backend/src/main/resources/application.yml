@@ -12,9 +12,6 @@ spring:
     properties:
       hibernate:
         format_sql: false
-  jackson:
-    serialization:
-      write-dates-as-timestamps: false
 
 server:
   port: ${SERVER_PORT:8080}
