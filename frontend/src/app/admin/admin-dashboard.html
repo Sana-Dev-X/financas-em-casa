@@ -1,0 +1,16 @@
+<section class="page-heading"><div><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Visão geral</h1><p>Acompanhe os débitos de todos os usuários da plataforma.</p></div><span class="admin-badge">Acesso administrador</span></section>
+@if (error()) { <div class="alert">{{ error() }}</div> }
+@if (loading()) { <div class="summary-grid four">@for (item of [1,2,3,4]; track item) {<div class="skeleton summary-card"></div>}</div> } @else if (data(); as dashboard) {
+  <div class="summary-grid four">
+    <article class="summary-card"><span class="summary-icon blue">♙</span><p>Usuários</p><strong>{{ dashboard.totalUsers }}</strong><small>Cadastros na plataforma</small></article>
+    <article class="summary-card"><span class="summary-icon blue">▤</span><p>Débitos pendentes</p><strong>{{ dashboard.pendingTotal | currency:'BRL' }}</strong><small>Total consolidado em aberto</small></article>
+    <article class="summary-card"><span class="summary-icon red">!</span><p>Débitos em atraso</p><strong>{{ dashboard.overdueTotal | currency:'BRL' }}</strong><small>Total vencido e não pago</small></article>
+    <article class="summary-card"><span class="summary-icon green">✓</span><p>Pago neste mês</p><strong>{{ dashboard.paidThisMonth | currency:'BRL' }}</strong><small>Pagamentos de todos os usuários</small></article>
+  </div>
+  <section class="panel"><div class="panel-heading admin-users-heading"><div><h2>Usuários e débitos</h2><p>Selecione um usuário para ver o detalhamento completo.</p></div><label class="search"><span>⌕</span><input [value]="search()" (input)="updateSearch($event)" placeholder="Buscar usuário..." aria-label="Buscar usuário"></label></div>
+    <div class="table-wrap"><table><thead><tr><th>USUÁRIO</th><th>PERFIL</th><th>PARCELAS EM ABERTO</th><th>TOTAL PENDENTE</th><th>EM ATRASO</th><th></th></tr></thead><tbody>
+      @for (user of filteredUsers(); track user.id) {<tr><td><div class="user-cell"><span class="avatar">{{ user.name.charAt(0) }}</span><div><strong>{{ user.name }}</strong><small>{{ user.email }}</small></div></div></td><td><span class="role-badge" [class.admin]="user.role === 'ADMIN'">{{ user.role === 'ADMIN' ? 'Admin' : 'Básico' }}</span></td><td>{{ user.pendingCount }}</td><td class="amount">{{ user.pendingTotal | currency:'BRL' }}</td><td [class.overdue-text]="user.overdueTotal > 0">{{ user.overdueTotal | currency:'BRL' }}</td><td><a class="small-button" [routerLink]="['/admin/usuarios', user.id]">Detalhes →</a></td></tr>}
+      @if (!filteredUsers().length) {<tr><td colspan="6" class="no-results">Nenhum usuário encontrado.</td></tr>}
+    </tbody></table></div>
+  </section>
+}

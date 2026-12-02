@@ -1,0 +1,45 @@
+<main class="auth-page">
+  <section class="auth-hero">
+    <div class="hero-content">
+      <div class="auth-brand"><span>⌂</span><strong>Finanças<small>em casa</small></strong></div>
+      <p class="hero-kicker">SUA CASA, SUAS ESCOLHAS</p>
+      <h1>Contas organizadas.<br><em>Mente tranquila.</em></h1>
+      <p class="hero-text">Acompanhe vencimentos, parcelas e pagamentos em um só lugar — sem complicação.</p>
+      <div class="hero-features"><span>✓ &nbsp; Parcelas sob controle</span><span>✓ &nbsp; Recorrências simplificadas</span><span>✓ &nbsp; Visão clara do que vem pela frente</span></div>
+    </div>
+    <div class="hero-orb orb-one"></div><div class="hero-orb orb-two"></div>
+  </section>
+
+  <section class="auth-panel">
+    <button class="auth-theme" (click)="theme.toggle()" [attr.aria-label]="theme.isDark() ? 'Ativar modo dia' : 'Ativar modo noite'">{{ theme.isDark() ? '☀' : '☾' }}</button>
+    <div class="form-wrap">
+      <div class="mobile-brand">Finanças <span>em casa</span></div>
+      <p class="welcome">{{ mode() === 'login' ? 'Que bom ter você de volta' : 'Comece a se organizar' }}</p>
+      <h2>{{ mode() === 'login' ? 'Acesse sua conta' : 'Crie sua conta' }}</h2>
+      <p class="subtitle">{{ mode() === 'login' ? 'Entre com seus dados para continuar.' : 'Seu cadastro terá acesso básico às próprias contas.' }}</p>
+
+      <div class="mode-tabs" role="tablist">
+        <button [class.active]="mode() === 'login'" (click)="setMode('login')">Entrar</button>
+        <button [class.active]="mode() === 'register'" (click)="setMode('register')">Cadastrar</button>
+      </div>
+
+      @if (mode() === 'login') {
+        <form [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+          <label>E-mail<input type="email" formControlName="email" autocomplete="email" placeholder="voce@exemplo.com"></label>
+          <label>Senha<input type="password" formControlName="password" autocomplete="current-password" placeholder="Sua senha"></label>
+          @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+          <button class="primary-button submit" type="submit" [disabled]="loading()">{{ loading() ? 'Entrando...' : 'Entrar' }} <span>→</span></button>
+        </form>
+      } @else {
+        <form [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+          <label>Nome<input formControlName="name" autocomplete="name" placeholder="Como podemos chamar você?"></label>
+          <label>E-mail<input type="email" formControlName="email" autocomplete="email" placeholder="voce@exemplo.com"></label>
+          <label>Senha<input type="password" formControlName="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"></label>
+          @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+          <button class="primary-button submit" type="submit" [disabled]="loading()">{{ loading() ? 'Criando conta...' : 'Criar minha conta' }} <span>→</span></button>
+        </form>
+      }
+      <p class="privacy">Seus dados são seus. Acesso protegido por autenticação.</p>
+    </div>
+  </section>
+</main>

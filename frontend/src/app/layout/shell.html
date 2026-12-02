@@ -1,0 +1,46 @@
+<div class="shell">
+  @if (menuOpen()) {
+    <button class="backdrop" aria-label="Fechar menu" (click)="menuOpen.set(false)"></button>
+  }
+  <aside class="sidebar" [class.open]="menuOpen()">
+    <a class="brand" [routerLink]="auth.isAdmin() ? '/admin' : '/dashboard'" (click)="menuOpen.set(false)">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/><path d="m8 11 2.5-2.5L13 11l3-3"/></svg>
+      </span>
+      <span><strong>Finanças</strong><small>em casa</small></span>
+    </a>
+
+    <nav class="navigation" aria-label="Navegação principal">
+      <span class="nav-label">MENU</span>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="menuOpen.set(false)">
+          <span class="nav-icon">▦</span> Visão geral
+        </a>
+      } @else {
+        <a routerLink="/dashboard" routerLinkActive="active" (click)="menuOpen.set(false)">
+          <span class="nav-icon">▦</span> Visão geral
+        </a>
+        <a routerLink="/contas" routerLinkActive="active" (click)="menuOpen.set(false)">
+          <span class="nav-icon">▤</span> Minhas contas
+        </a>
+      }
+    </nav>
+
+    <div class="profile">
+      <span class="avatar">{{ auth.user()?.name?.charAt(0) }}</span>
+      <div><strong>{{ auth.user()?.name }}</strong><small>{{ auth.isAdmin() ? 'Administrador' : 'Usuário básico' }}</small></div>
+      <button class="icon-button" title="Sair" aria-label="Sair" (click)="logout()">↗</button>
+    </div>
+  </aside>
+
+  <section class="main-area">
+    <header class="topbar">
+      <button class="menu-button" aria-label="Abrir menu" (click)="menuOpen.set(true)">☰</button>
+      <div><span class="topbar-eyebrow">FINANÇAS EM CASA</span><strong>Organização para ficar em dia.</strong></div>
+      <button class="theme-toggle" (click)="theme.toggle()" [attr.aria-label]="theme.isDark() ? 'Ativar modo dia' : 'Ativar modo noite'">
+        <span>{{ theme.isDark() ? '☀' : '☾' }}</span>{{ theme.isDark() ? 'Modo dia' : 'Modo noite' }}
+      </button>
+    </header>
+    <main class="content"><router-outlet /></main>
+  </section>
+</div>

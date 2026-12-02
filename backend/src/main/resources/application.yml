@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: financas-em-casa-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/financas_em_casa}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${SERVER_PORT:8080}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:local-development-secret-change-me-32-chars}
+    issuer: ${JWT_ISSUER:financas-em-casa-api}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:120}
+  admin:
+    name: ${APP_ADMIN_NAME:Administrador}
+    email: ${APP_ADMIN_EMAIL:admin@financasemcasa.dev}
+    password: ${APP_ADMIN_PASSWORD:Admin123!}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

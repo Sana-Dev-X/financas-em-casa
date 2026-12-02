@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:financas;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+app:
+  jwt:
+    secret: test-secret-with-at-least-32-characters
+    issuer: financas-em-casa-test
+    expiration-minutes: 60
+  admin:
+    name: Administrador de Teste
+    email: admin@teste.dev
+    password: AdminTeste123!
+  cors:
+    allowed-origins: http://localhost:4200

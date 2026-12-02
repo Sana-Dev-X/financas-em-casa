@@ -1,0 +1,55 @@
+package dev.sanadev.financas.bill;
+
+import dev.sanadev.financas.common.CurrentUser;
+import dev.sanadev.financas.installment.InstallmentResponse;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api")
+public class BillController {
+    private final BillService billService;
+
+    public BillController(BillService billService) {
+        this.billService = billService;
+    }
+
+    @PostMapping("/bills")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BillResponse create(Authentication authentication, @Valid @RequestBody CreateBillRequest request) {
+        return billService.create(CurrentUser.id(authentication), request);
+    }
+
+    @GetMapping("/bills")
+    public List<BillResponse> list(Authentication authentication) {
+        return billService.list(CurrentUser.id(authentication));
+    }
+
+    @GetMapping("/bills/{billId}")
+    public BillResponse get(Authentication authentication, @PathVariable UUID billId) {
+        return billService.get(CurrentUser.id(authentication), billId);
+    }
+
+    @DeleteMapping("/bills/{billId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(Authentication authentication, @PathVariable UUID billId) {
+        billService.delete(CurrentUser.id(authentication), billId);
+    }
+
+    @PatchMapping("/installments/{installmentId}/pay")
+    public InstallmentResponse pay(Authentication authentication, @PathVariable UUID installmentId) {
+        return billService.pay(CurrentUser.id(authentication), installmentId);
+    }
+}

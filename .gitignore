@@ -1,0 +1,22 @@
+# Dependências e builds
+**/node_modules/
+**/target/
+**/dist/
+**/.angular/
+
+# Configurações locais e segredos
+.env
+.env.*
+!.env.example
+*.local
+
+# IDEs e sistema operacional
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs e cobertura
+*.log
+coverage/

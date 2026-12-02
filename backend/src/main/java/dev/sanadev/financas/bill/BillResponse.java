@@ -1,0 +1,32 @@
+package dev.sanadev.financas.bill;
+
+import dev.sanadev.financas.installment.InstallmentResponse;
+import dev.sanadev.financas.installment.InstallmentStatus;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+public record BillResponse(
+    UUID id, UUID ownerId, String ownerName, String name, String description, Category category,
+    BigDecimal amount, LocalDate firstDueDate, RecurrenceType recurrence, Integer totalInstallments,
+    long paidInstallments, long pendingInstallments, BigDecimal pendingAmount,
+    List<InstallmentResponse> installments
+) {
+    public static BillResponse from(Bill bill) {
+        List<InstallmentResponse> installments = bill.getInstallments().stream()
+            .sorted(Comparator.comparingInt(installment -> installment.getNumber()))
+            .map(InstallmentResponse::from)
+            .toList();
+        long paid = installments.stream().filter(item -> item.status() == InstallmentStatus.PAID).count();
+        BigDecimal pendingAmount = installments.stream()
+            .filter(item -> item.status() == InstallmentStatus.PENDING)
+            .map(InstallmentResponse::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new BillResponse(bill.getId(), bill.getOwner().getId(), bill.getOwner().getName(),
+            bill.getName(), bill.getDescription(), bill.getCategory(), bill.getAmount(), bill.getFirstDueDate(),
+            bill.getRecurrence(), bill.getTotalInstallments(), paid, installments.size() - paid,
+            pendingAmount, installments);
+    }
+}

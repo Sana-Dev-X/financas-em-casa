@@ -1,0 +1,27 @@
+<section class="page-heading">
+  <div><p class="eyebrow">VISÃO GERAL</p><h1>Olá, {{ auth.user()?.name?.split(' ')[0] }} 👋</h1><p>Aqui está um resumo das suas finanças.</p></div>
+  <a class="primary-button" routerLink="/contas">+ Nova conta</a>
+</section>
+@if (error()) { <div class="alert">{{ error() }} <button (click)="load()">Tentar novamente</button></div> }
+@if (loading()) {
+  <div class="summary-grid">@for (item of [1,2,3]; track item) { <div class="skeleton summary-card"></div> }</div>
+  <div class="skeleton table-placeholder"></div>
+} @else if (data(); as dashboard) {
+  <div class="summary-grid">
+    <article class="summary-card"><div class="summary-top"><span class="summary-icon blue">▤</span><span class="trend neutral">{{ dashboard.pendingCount }} em aberto</span></div><p>Total pendente</p><strong>{{ dashboard.pendingTotal | currency:'BRL' }}</strong><small>Todas as parcelas registradas</small></article>
+    <article class="summary-card"><div class="summary-top"><span class="summary-icon red">!</span>@if (dashboard.overdueCount > 0) {<span class="trend danger">Requer atenção</span>} @else {<span class="trend success">Tudo em dia</span>}</div><p>Em atraso</p><strong>{{ dashboard.overdueTotal | currency:'BRL' }}</strong><small>{{ dashboard.overdueCount }} parcelas vencidas</small></article>
+    <article class="summary-card"><div class="summary-top"><span class="summary-icon green">✓</span><span class="trend success">Neste mês</span></div><p>Total pago</p><strong>{{ dashboard.paidThisMonth | currency:'BRL' }}</strong><small>Pagamentos realizados no mês</small></article>
+  </div>
+  <article class="panel">
+    <div class="panel-heading"><div><h2>Próximos vencimentos</h2><p>As próximas contas que precisam da sua atenção.</p></div><a routerLink="/contas">Ver todas <span>→</span></a></div>
+    @if (dashboard.upcomingInstallments.length) {
+      <div class="table-wrap"><table><thead><tr><th>CONTA</th><th>PARCELA</th><th>VENCIMENTO</th><th>VALOR</th><th>STATUS</th><th></th></tr></thead><tbody>
+        @for (item of dashboard.upcomingInstallments; track item.id) {
+          <tr><td><div class="bill-cell"><span class="bill-icon">⌂</span><strong>{{ item.billName }}</strong></div></td><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.late]="isOverdue(item)">{{ isOverdue(item) ? 'Em atraso' : 'Pendente' }}</span></td><td><button class="small-button" [disabled]="payingId() === item.id" (click)="pay(item)">{{ payingId() === item.id ? 'Salvando...' : 'Marcar pago' }}</button></td></tr>
+        }
+      </tbody></table></div>
+    } @else {
+      <div class="empty-state"><span>✓</span><h3>Nenhum vencimento pendente</h3><p>Que tal cadastrar sua primeira conta?</p><a routerLink="/contas">Ir para minhas contas</a></div>
+    }
+  </article>
+}
