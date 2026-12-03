@@ -1,22 +1,28 @@
 # Finanças em Casa
 
-Aplicação full-stack para organização financeira doméstica, construída como projeto de portfólio com **Spring Boot**, **Angular** e **PostgreSQL**. O sistema possui perfis básico e administrador, autenticação JWT, controle de contas recorrentes e parceladas, além de dashboards individuais e consolidados.
+Aplicação full-stack para organização financeira doméstica, construída como projeto de portfólio com **Spring Boot**, **Angular** e **PostgreSQL**. O sistema possui perfis básico e administrador, autenticação JWT, contas recorrentes e parceladas, receitas, aprovações de contas compartilhadas e relatórios de caixa.
 
 ## Funcionalidades
 
 ### Usuário básico
 - Cadastro e login com senha protegida por BCrypt.
 - Dashboard com total pendente, valores em atraso e pagamentos do mês.
-- Cadastro de contas por categoria, valor, vencimento e recorrência.
+- Cadastro e edição de contas por categoria, valor, vencimento e recorrência.
 - Parcelamento fixo de até 120 parcelas.
 - Recorrência semanal, mensal ou anual, com ou sem limite de parcelas.
 - Baixa de parcelas pagas e lista dos próximos vencimentos.
-- Acesso restrito às próprias contas, validado também no backend.
+- Links para portais de pagamento, abertos em nova aba com proteção `noopener noreferrer`.
+- Contas atribuídas a outro usuário mediante aprovação do destinatário.
+- Receitas pontuais ou mensais, incluindo salário e outras entradas.
+- Relatório mensal com contas previstas, gastos pagos e saldos previsto e realizado.
+- Gráfico de gastos por período, posicionados pela data efetiva do pagamento.
+- Acesso restrito aos próprios dados, validado também no backend.
 
 ### Administrador
 - Criado e sincronizado a partir de variáveis de ambiente, sem cadastro público.
 - Visão consolidada de usuários, débitos pendentes, atrasos e pagamentos do mês.
 - Busca de usuários e detalhamento individual de todas as contas e parcelas.
+- Acesso também às próprias contas, receitas, aprovações e relatórios.
 
 ### Interface
 - Tela principal com navegação fixa e conteúdo carregado por rotas.
@@ -41,8 +47,10 @@ financas-em-casa/
 ├── backend/                    # API REST
 │   └── src/main/java/dev/sanadev/financas/
 │       ├── auth/               # Login, cadastro e emissão do JWT
-│       ├── bill/               # Contas e regras de parcelamento
+│       ├── bill/               # Contas, edição e aprovações
 │       ├── installment/        # Parcelas e pagamentos
+│       ├── income/             # Receitas e recebimentos
+│       ├── report/             # Totais e saldos mensais
 │       ├── dashboard/          # Consolidações pessoais e administrativas
 │       ├── user/               # Usuários e perfis
 │       └── config/             # Segurança, CORS e bootstrap do admin
@@ -51,7 +59,10 @@ financas-em-casa/
 │       ├── auth/               # Login e cadastro
 │       ├── core/               # API, sessão, guards, interceptor e tema
 │       ├── dashboard/          # Dashboard pessoal
-│       ├── bills/              # Gestão de contas e parcelas
+│       ├── bills/              # Gestão de contas, parcelas e portais
+│       ├── incomes/            # Receitas e recebimentos
+│       ├── reports/            # Saldos, tabela mensal e gráfico
+│       ├── approvals/          # Solicitações recebidas e enviadas
 │       ├── admin/              # Overview e detalhe individual
 │       └── layout/             # Shell, navegação e conteúdo
 ├── .github/workflows/ci.yml    # Testes e builds do backend e frontend
@@ -75,6 +86,8 @@ Acesse `http://localhost:4200`. Com os valores de exemplo, o administrador local
 - **Senha:** `Admin123!`
 
 Essas credenciais são apenas para desenvolvimento. Altere `APP_ADMIN_PASSWORD` e `JWT_SECRET` antes de qualquer publicação.
+
+Se a porta PostgreSQL já estiver ocupada, ajuste `DB_PORT` no `.env` sem remover volumes ou apagar o banco existente.
 
 ## Executando em modo desenvolvimento
 
@@ -127,8 +140,9 @@ O Angular usa `http://localhost:8080/api` em desenvolvimento. Em produção, o N
 
 O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil no payload de registro.
 
-## Regras de recorrência
+## Regras financeiras
 
+### Contas e recorrência
 - O valor cadastrado representa **cada parcela**, não o total da conta.
 - Conta não recorrente sem quantidade informada recebe uma parcela.
 - Conta não recorrente com várias parcelas usa intervalo mensal.
@@ -136,6 +150,34 @@ O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil n
 - Conta recorrente sem limite começa com uma parcela. Ao marcá-la como paga, a próxima é gerada automaticamente.
 - O total pendente considera somente parcelas já geradas. Assim, uma recorrência sem limite não produz um total infinito.
 - A baixa de pagamento é idempotente: pagar novamente a mesma parcela não duplica valores nem recorrências.
+
+### Edição e histórico
+- Parcelas pagas preservam valor, vencimento e data de pagamento.
+- Alterações financeiras recalculam somente parcelas pendentes.
+- Não é possível reduzir o total abaixo da maior parcela já paga.
+- Receitas já recebidas também são mantidas como histórico e não podem ser editadas ou excluídas.
+
+### Compartilhamento e aprovação
+- Informar `targetUserEmail` cria uma solicitação para o destinatário.
+- Antes da aprovação, a conta não gera parcelas nem entra nos dashboards pessoais ou administrativos.
+- Somente o destinatário pode aprovar ou rejeitar.
+- Depois da aprovação, o destinatário é o proprietário e somente ele registra pagamentos.
+- O criador acompanha o status na lista de solicitações enviadas.
+- Contas criadas antes desse recurso são reconhecidas como aprovadas, sem exigir reset do banco.
+
+### Receitas, totais e saldos
+- Receita mensal gera a próxima entrada esperada quando é marcada como recebida.
+- **Contas previstas:** parcelas com `dueDate` no mês, pagas ou pendentes.
+- **Gasto realizado:** parcelas com `paidAt` no mês.
+- **Receitas previstas:** entradas com `receiptDate` no mês.
+- **Receitas recebidas:** entradas com `receivedAt` no mês.
+- **Saldo previsto:** receitas previstas − contas previstas.
+- **Saldo realizado:** receitas recebidas − gastos realizados.
+- A consulta mensal aceita períodos de até 24 meses.
+
+### Portais de pagamento
+- Somente URLs absolutas com esquema `http` ou `https` e host válido são aceitas.
+- O link é opcional e aparece nos detalhes da conta.
 
 ## API principal
 
@@ -145,9 +187,17 @@ O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil n
 | `POST` | `/api/auth/login` | Público |
 | `GET` | `/api/auth/me` | Autenticado |
 | `GET` | `/api/dashboard` | Autenticado |
-| `GET`, `POST` | `/api/bills` | Dono da conta |
-| `GET`, `DELETE` | `/api/bills/{id}` | Dono da conta |
-| `PATCH` | `/api/installments/{id}/pay` | Dono da conta |
+| `GET`, `POST` | `/api/bills` | Autenticado |
+| `GET`, `PATCH`, `DELETE` | `/api/bills/{id}` | Proprietário ou criador da solicitação pendente |
+| `GET` | `/api/bills/shared/incoming` | Destinatário |
+| `GET` | `/api/bills/shared/outgoing` | Criador |
+| `PATCH` | `/api/bills/{id}/approve` | Destinatário |
+| `PATCH` | `/api/bills/{id}/reject` | Destinatário |
+| `PATCH` | `/api/installments/{id}/pay` | Proprietário após aprovação |
+| `GET`, `POST` | `/api/incomes` | Autenticado |
+| `PATCH`, `DELETE` | `/api/incomes/{id}` | Proprietário; somente entradas previstas |
+| `PATCH` | `/api/incomes/{id}/receive` | Proprietário |
+| `GET` | `/api/reports/monthly?from=yyyy-MM&to=yyyy-MM` | Autenticado |
 | `GET` | `/api/admin/dashboard` | Administrador |
 | `GET` | `/api/admin/users/{id}/dashboard` | Administrador |
 | `GET` | `/api/admin/users/{id}/bills` | Administrador |
@@ -162,7 +212,21 @@ Exemplo de criação de conta:
   "amount": 99.90,
   "firstDueDate": "2026-12-05",
   "recurrence": "MONTHLY",
-  "totalInstallments": null
+  "totalInstallments": null,
+  "portalLink": "https://portal.exemplo.com",
+  "targetUserEmail": null
+}
+```
+
+Exemplo de receita mensal:
+
+```json
+{
+  "description": "Salário",
+  "type": "SALARY",
+  "amount": 5000.00,
+  "receiptDate": "2026-12-05",
+  "recurrence": "MONTHLY"
 }
 ```
 
@@ -174,13 +238,13 @@ cd frontend && npm test -- --watch=false
 cd frontend && npm run build
 ```
 
-Os testes de integração do backend usam H2 e cobrem cadastro com perfil básico, login, geração de parcelas fixas, continuação de recorrência, totais, proteção de propriedade e visão administrativa.
+Os testes de integração do backend usam H2 e cobrem autenticação, perfis, recorrência fixa e contínua, edição com preservação de pagamentos, validação de URLs, aprovação e autorização, receitas recorrentes, totais administrativos e separação entre previsão e realizado.
 
 ## Próximos passos
 
 - Migrações versionadas com Flyway e perfis separados por ambiente.
-- Edição e arquivamento de contas, estorno de pagamento e anexos de comprovantes.
-- Paginação, filtros por período/categoria e relatórios exportáveis.
+- Arquivamento de contas, estorno de pagamento e anexos de comprovantes.
+- Paginação, filtros por categoria e relatórios exportáveis.
 - Refresh token rotativo e recuperação de senha.
 - Documentação OpenAPI e testes end-to-end.
 - Aplicativo Android após a estabilização do domínio e dos contratos da API.

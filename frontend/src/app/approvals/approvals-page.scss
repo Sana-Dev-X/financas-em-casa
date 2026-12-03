@@ -1,0 +1,14 @@
+.request-list { display: grid; }
+.request-card { display: grid; grid-template-columns: 42px minmax(180px, 1fr) minmax(130px, auto) auto; align-items: center; gap: 16px; padding: 19px 24px; border-top: 1px solid var(--border); }
+.large-icon { width: 40px; height: 40px; }
+.request-main strong { color: var(--text); font-size: 13px; }
+.request-main p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+.request-main small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+.request-value small, .request-value strong, .request-value span { display: block; }
+.request-value small { margin-bottom: 5px; color: var(--muted); font-size: 8px; font-weight: 700; }
+.request-value strong { color: var(--text); font-size: 12px; }
+.request-value span { margin-top: 5px; color: var(--muted); font-size: 9px; }
+.request-actions { display: flex; gap: 8px; }
+.count-badge { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; color: var(--primary); background: var(--active); font-size: 11px; font-weight: 700; }
+@media (max-width: 900px) { .request-card { grid-template-columns: 42px 1fr auto; }.request-value { grid-column: 2; }.request-actions { grid-column: 3; grid-row: 1 / span 2; } }
+@media (max-width: 600px) { .request-card { grid-template-columns: 36px 1fr; padding: 17px; }.request-value, .request-actions { grid-column: 2; grid-row: auto; }.request-actions { justify-content: flex-start; } }

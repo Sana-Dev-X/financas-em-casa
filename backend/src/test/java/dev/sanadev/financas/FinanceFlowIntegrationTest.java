@@ -46,7 +46,7 @@ class FinanceFlowIntegrationTest {
 
         BillResponse bill = billService.create(user.id(), new CreateBillRequest(
             "Curso", "Parcelamento do curso", Category.EDUCATION, new BigDecimal("250.00"),
-            LocalDate.of(2026, 12, 10), RecurrenceType.NONE, 3));
+            LocalDate.of(2026, 12, 10), RecurrenceType.NONE, 3, null, null));
 
         assertEquals(3, bill.installments().size());
         assertEquals(LocalDate.of(2027, 2, 10), bill.installments().get(2).dueDate());
@@ -62,7 +62,7 @@ class FinanceFlowIntegrationTest {
         UserResponse user = authService.register(new RegisterRequest("João", "joao@example.com", "SenhaSegura123"));
         BillResponse bill = billService.create(user.id(), new CreateBillRequest(
             "Internet", null, Category.UTILITIES, new BigDecimal("99.90"),
-            LocalDate.of(2026, 12, 5), RecurrenceType.MONTHLY, null));
+            LocalDate.of(2026, 12, 5), RecurrenceType.MONTHLY, null, "https://portal.exemplo.com", null));
         assertEquals(1, bill.installments().size());
 
         billService.pay(user.id(), bill.installments().get(0).id());
@@ -70,6 +70,7 @@ class FinanceFlowIntegrationTest {
         assertEquals(2, updated.installments().size());
         assertEquals(LocalDate.of(2027, 1, 5), updated.installments().get(1).dueDate());
         assertEquals(new BigDecimal("99.90"), dashboardService.forUser(user.id()).pendingTotal());
+        assertEquals("https://portal.exemplo.com", updated.portalLink());
     }
 
     @Test
@@ -81,7 +82,7 @@ class FinanceFlowIntegrationTest {
         UserResponse other = authService.register(new RegisterRequest("João", "joao@example.com", "SenhaSegura123"));
         BillResponse bill = billService.create(other.id(), new CreateBillRequest(
             "Aluguel", null, Category.HOUSING, new BigDecimal("1200.00"),
-            LocalDate.of(2026, 12, 5), RecurrenceType.MONTHLY, 12));
+            LocalDate.of(2026, 12, 5), RecurrenceType.MONTHLY, 12, null, null));
         UserResponse maria = authService.login(new LoginRequest("maria@example.com", "SenhaSegura123")).user();
         assertThrows(ApiException.class, () -> billService.get(maria.id(), bill.id()));
     }
@@ -91,7 +92,7 @@ class FinanceFlowIntegrationTest {
         UserResponse user = authService.register(new RegisterRequest("Maria", "maria@example.com", "SenhaSegura123"));
         billService.create(user.id(), new CreateBillRequest(
             "Plano de saúde", null, Category.HEALTH, new BigDecimal("300.00"),
-            LocalDate.now().plusDays(5), RecurrenceType.MONTHLY, 2));
+            LocalDate.now().plusDays(5), RecurrenceType.MONTHLY, 2, null, null));
 
         var overview = dashboardService.adminOverview();
         assertTrue(overview.totalUsers() >= 2);

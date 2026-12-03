@@ -34,14 +34,16 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardResponse forUser(UUID userId) {
         userService.getEntity(userId);
-        List<Installment> installments = installmentRepository.findByBillOwnerIdOrderByDueDateAscNumberAsc(userId);
+        List<Installment> installments = installmentRepository.findByBillOwnerIdOrderByDueDateAscNumberAsc(userId)
+            .stream().filter(item -> item.getBill().isApproved()).toList();
         return summary(installments);
     }
 
     @Transactional(readOnly = true)
     public AdminDashboardResponse adminOverview() {
         List<User> users = userRepository.findAll();
-        List<Installment> installments = installmentRepository.findAllDetailed();
+        List<Installment> installments = installmentRepository.findAllDetailed().stream()
+            .filter(item -> item.getBill().isApproved()).toList();
         Map<UUID, List<Installment>> byUser = installments.stream()
             .collect(Collectors.groupingBy(item -> item.getBill().getOwner().getId()));
         List<UserSummaryResponse> summaries = users.stream()

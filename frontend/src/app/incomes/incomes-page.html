@@ -1,0 +1,31 @@
+<section class="page-heading">
+  <div><p class="eyebrow">ENTRADAS</p><h1>Receitas e salário</h1><p>Registre entradas pontuais ou mensais para acompanhar seu saldo.</p></div>
+  <button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova receita' }}</button>
+</section>
+@if (error()) { <div class="alert">{{ error() }}</div> }
+@if (showForm()) {
+  <section class="panel form-panel"><div class="panel-heading"><div><h2>{{ editingId() ? 'Editar receita' : 'Nova receita' }}</h2><p>Uma receita mensal gera a próxima entrada ao ser marcada como recebida.</p></div></div>
+    <form class="income-form" [formGroup]="form" (ngSubmit)="submit()">
+      <label class="span-2">Descrição<input formControlName="description" placeholder="Ex.: Salário, freelas, reembolso..."></label>
+      <label>Tipo<select formControlName="type"><option value="SALARY">Salário</option><option value="OTHER">Outra entrada</option></select></label>
+      <label>Valor<input type="number" min="0.01" step="0.01" formControlName="amount"></label>
+      <label>Data prevista<input type="date" formControlName="receiptDate"></label>
+      <label>Recorrência<select formControlName="recurrence"><option value="NONE">Única</option><option value="MONTHLY">Mensal</option></select></label>
+      <div class="form-actions"><button type="button" class="secondary-button" (click)="closeForm()">Cancelar</button><button class="primary-button" type="submit" [disabled]="saving()">{{ saving() ? 'Salvando...' : 'Salvar receita' }}</button></div>
+    </form>
+  </section>
+}
+<div class="summary-grid two">
+  <article class="summary-card compact"><p>Receitas previstas</p><strong>{{ expectedTotal() | currency:'BRL' }}</strong><small>Entradas ainda não recebidas</small></article>
+  <article class="summary-card compact"><p>Histórico recebido</p><strong class="positive">{{ receivedTotal() | currency:'BRL' }}</strong><small>Todas as entradas confirmadas</small></article>
+</div>
+<section class="panel">
+  <div class="panel-heading"><div><h2>Suas receitas</h2><p>O histórico recebido fica protegido contra edições acidentais.</p></div></div>
+  @if (loading()) { <div class="loading-line skeleton"></div> } @else if (incomes().length) {
+    <div class="table-wrap"><table><thead><tr><th>DESCRIÇÃO</th><th>TIPO</th><th>DATA PREVISTA</th><th>RECORRÊNCIA</th><th>VALOR</th><th>STATUS</th><th></th></tr></thead><tbody>
+      @for (income of incomes(); track income.id) {
+        <tr><td><strong>{{ income.description }}</strong></td><td>{{ income.type === 'SALARY' ? 'Salário' : 'Outra entrada' }}</td><td>{{ income.receiptDate | date:'dd/MM/yyyy' }}</td><td>{{ income.recurrence === 'MONTHLY' ? 'Mensal' : 'Única' }}</td><td class="amount">{{ income.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="income.received">{{ income.received ? 'Recebida' : 'Prevista' }}</span>@if (income.receivedAt) {<small class="received-date"> em {{ income.receivedAt | date:'dd/MM/yyyy' }}</small>}</td><td><div class="row-actions">@if (!income.received) {<button class="small-button" [disabled]="busyId() === income.id" (click)="receive(income)">Marcar recebida</button><button class="small-button" (click)="edit(income)">Editar</button><button class="danger-link" (click)="delete(income)">Excluir</button>} @else {<span class="history-label">Histórico</span>}</div></td></tr>
+      }
+    </tbody></table></div>
+  } @else { <div class="empty-state"><span>＋</span><h3>Nenhuma receita cadastrada</h3><p>Adicione seu salário ou outra entrada para calcular o saldo de caixa.</p><button class="primary-button" (click)="openCreate()">Cadastrar receita</button></div> }
+</section>
