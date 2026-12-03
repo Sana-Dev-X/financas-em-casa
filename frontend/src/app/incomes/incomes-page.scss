@@ -3,6 +3,8 @@
 .income-form label { display: grid; gap: 7px; color: var(--text); font-size: 12px; font-weight: 650; }
 .income-form input, .income-form select { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; outline: none; color: var(--text); background: var(--background); font: inherit; font-size: 12px; }
 .income-form input:focus, .income-form select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--active); }
+.income-form label small { color: var(--muted); font-size: 9px; font-weight: 400; line-height: 1.4; }
+.income-form select:disabled { opacity: .65; cursor: not-allowed; }
 .span-2 { grid-column: span 2; }.form-actions { display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; }
 .summary-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .summary-card.compact { min-height: 130px; }.summary-card.compact > p { margin-top: 0; }.positive { color: var(--success) !important; }

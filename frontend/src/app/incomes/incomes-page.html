@@ -4,23 +4,26 @@
 </section>
 @if (error()) { <div class="alert">{{ error() }}</div> }
 @if (showForm()) {
-  <section class="panel form-panel"><div class="panel-heading"><div><h2>{{ editingId() ? 'Editar receita' : 'Nova receita' }}</h2><p>Uma receita mensal gera a próxima entrada ao ser marcada como recebida.</p></div></div>
+  <section class="panel form-panel"><div class="panel-heading"><div><h2>{{ editingId() ? 'Editar receita' : 'Nova receita' }}</h2><p>A data define o dia mensal. Se necessário, o último dia válido do mês será usado.</p></div></div>
     <form class="income-form" [formGroup]="form" (ngSubmit)="submit()">
       <label class="span-2">Descrição<input formControlName="description" placeholder="Ex.: Salário, freelas, reembolso..."></label>
       <label>Tipo<select formControlName="type"><option value="SALARY">Salário</option><option value="OTHER">Outra entrada</option></select></label>
       <label>Valor<input type="number" min="0.01" step="0.01" formControlName="amount"></label>
-      <label>Data prevista<input type="date" formControlName="receiptDate"></label>
-      <label>Recorrência<select formControlName="recurrence"><option value="NONE">Única</option><option value="MONTHLY">Mensal</option></select></label>
+      <label>Data prevista<input type="date" formControlName="receiptDate"><small>{{ editingSeriesId() && form.value.scope === 'SERIES' ? 'O dia será aplicado aos meses pendentes.' : 'Dia e mês desta entrada.' }}</small></label>
+      <label>Recorrência<select formControlName="recurrence"><option value="NONE">Única</option><option value="MONTHLY">Mensal</option></select><small>Na recorrência mensal, os próximos meses são criados automaticamente.</small></label>
+      @if (editingSeriesId()) {
+        <label class="span-2">Aplicar alterações<select formControlName="scope"><option value="OCCURRENCE">Somente este mês</option><option value="SERIES">Toda a série, preservando recebimentos</option></select><small>A edição da série altera descrição, tipo, valor e dia das entradas pendentes.</small></label>
+      }
       <div class="form-actions"><button type="button" class="secondary-button" (click)="closeForm()">Cancelar</button><button class="primary-button" type="submit" [disabled]="saving()">{{ saving() ? 'Salvando...' : 'Salvar receita' }}</button></div>
     </form>
   </section>
 }
 <div class="summary-grid two">
-  <article class="summary-card compact"><p>Receitas previstas</p><strong>{{ expectedTotal() | currency:'BRL' }}</strong><small>Entradas ainda não recebidas</small></article>
+  <article class="summary-card compact"><p>Receitas previstas neste mês</p><strong>{{ expectedTotal() | currency:'BRL' }}</strong><small>Entradas do mês atual ainda não recebidas</small></article>
   <article class="summary-card compact"><p>Histórico recebido</p><strong class="positive">{{ receivedTotal() | currency:'BRL' }}</strong><small>Todas as entradas confirmadas</small></article>
 </div>
 <section class="panel">
-  <div class="panel-heading"><div><h2>Suas receitas</h2><p>O histórico recebido fica protegido contra edições acidentais.</p></div></div>
+  <div class="panel-heading"><div><h2>Suas receitas</h2><p>Edite um mês isolado ou toda a série. Recebimentos ficam protegidos.</p></div></div>
   @if (loading()) { <div class="loading-line skeleton"></div> } @else if (incomes().length) {
     <div class="table-wrap"><table><thead><tr><th>DESCRIÇÃO</th><th>TIPO</th><th>DATA PREVISTA</th><th>RECORRÊNCIA</th><th>VALOR</th><th>STATUS</th><th></th></tr></thead><tbody>
       @for (income of incomes(); track income.id) {

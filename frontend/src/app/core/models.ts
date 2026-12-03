@@ -5,6 +5,7 @@ export type InstallmentStatus = 'PENDING' | 'PAID';
 export type ApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 export type IncomeType = 'SALARY' | 'OTHER';
 export type IncomeRecurrence = 'NONE' | 'MONTHLY';
+export type IncomeEditScope = 'OCCURRENCE' | 'SERIES';
 
 export interface User {
   id: string;
@@ -71,6 +72,7 @@ export interface CreateBill extends UpdateBill {
 
 export interface Income {
   id: string;
+  seriesId: string | null;
   description: string;
   type: IncomeType;
   amount: number;
@@ -88,6 +90,10 @@ export interface IncomeInput {
   recurrence: IncomeRecurrence;
 }
 
+export interface UpdateIncome extends IncomeInput {
+  scope: IncomeEditScope;
+}
+
 export interface MonthlyReport {
   month: string;
   expectedBills: number;
@@ -100,6 +106,7 @@ export interface MonthlyReport {
 
 export interface Dashboard {
   pendingTotal: number;
+  pendingThisMonth: number;
   overdueTotal: number;
   paidThisMonth: number;
   pendingCount: number;

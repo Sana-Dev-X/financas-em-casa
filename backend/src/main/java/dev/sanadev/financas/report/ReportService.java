@@ -5,6 +5,7 @@ import dev.sanadev.financas.bill.BillRepository;
 import dev.sanadev.financas.common.ApiException;
 import dev.sanadev.financas.income.Income;
 import dev.sanadev.financas.income.IncomeRepository;
+import dev.sanadev.financas.income.IncomeService;
 import dev.sanadev.financas.installment.Installment;
 import dev.sanadev.financas.user.UserService;
 import java.math.BigDecimal;
@@ -23,15 +24,18 @@ public class ReportService {
     private static final int MAX_MONTHS = 24;
     private final BillRepository billRepository;
     private final IncomeRepository incomeRepository;
+    private final IncomeService incomeService;
     private final UserService userService;
 
-    public ReportService(BillRepository billRepository, IncomeRepository incomeRepository, UserService userService) {
+    public ReportService(BillRepository billRepository, IncomeRepository incomeRepository, IncomeService incomeService,
+                         UserService userService) {
         this.billRepository = billRepository;
         this.incomeRepository = incomeRepository;
+        this.incomeService = incomeService;
         this.userService = userService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<MonthlyReportResponse> monthly(UUID userId, String fromValue, String toValue) {
         userService.getEntity(userId);
         YearMonth from = parseMonth(fromValue, "inicial");
@@ -41,8 +45,10 @@ public class ReportService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Consulte no máximo 24 meses por vez.");
         }
 
+        incomeService.ensureOccurrences(userId, to);
         List<Bill> bills = billRepository.findApprovedByOwnerId(userId);
-        List<Income> incomes = incomeRepository.findByOwnerIdOrderByReceiptDateDescCreatedAtDesc(userId);
+        List<Income> incomes = incomeRepository.findByOwnerIdOrderByReceiptDateDescCreatedAtDesc(userId).stream()
+            .filter(income -> !income.isExcluded()).toList();
         List<MonthlyReportResponse> report = new ArrayList<>();
         for (YearMonth month = from; !month.isAfter(to); month = month.plusMonths(1)) {
             YearMonth current = month;

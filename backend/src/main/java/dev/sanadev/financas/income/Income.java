@@ -29,6 +29,10 @@ public class Income {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "series_id")
+    private IncomeSeries series;
+
     @Column(nullable = false, length = 120)
     private String description;
 
@@ -48,6 +52,8 @@ public class Income {
 
     private Instant receivedAt;
 
+    private Boolean excluded;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -64,6 +70,12 @@ public class Income {
         this.recurrence = recurrence;
     }
 
+    public Income(IncomeSeries series, User owner, String description, IncomeType type, BigDecimal amount,
+                  LocalDate receiptDate) {
+        this(owner, description, type, amount, receiptDate, IncomeRecurrence.MONTHLY);
+        this.series = series;
+    }
+
     @PrePersist
     void onCreate() { this.createdAt = Instant.now(); }
 
@@ -77,9 +89,12 @@ public class Income {
     }
 
     public void markReceived() { this.receivedAt = Instant.now(); }
+    public void exclude() { this.excluded = true; }
     public boolean isReceived() { return receivedAt != null; }
+    public boolean isExcluded() { return Boolean.TRUE.equals(excluded); }
     public UUID getId() { return id; }
     public User getOwner() { return owner; }
+    public IncomeSeries getSeries() { return series; }
     public String getDescription() { return description; }
     public IncomeType getType() { return type; }
     public BigDecimal getAmount() { return amount; }

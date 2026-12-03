@@ -4,11 +4,12 @@
 </section>
 @if (error()) { <div class="alert">{{ error() }} <button (click)="load()">Tentar novamente</button></div> }
 @if (loading()) {
-  <div class="summary-grid">@for (item of [1,2,3]; track item) { <div class="skeleton summary-card"></div> }</div>
+  <div class="summary-grid four">@for (item of [1,2,3,4]; track item) { <div class="skeleton summary-card"></div> }</div>
   <div class="skeleton table-placeholder"></div>
 } @else if (data(); as dashboard) {
-  <div class="summary-grid">
+  <div class="summary-grid four">
     <article class="summary-card"><div class="summary-top"><span class="summary-icon blue">▤</span><span class="trend neutral">{{ dashboard.pendingCount }} em aberto</span></div><p>Total pendente</p><strong>{{ dashboard.pendingTotal | currency:'BRL' }}</strong><small>Todas as parcelas registradas</small></article>
+    <article class="summary-card"><div class="summary-top"><span class="summary-icon blue">◷</span><span class="trend neutral">Neste mês</span></div><p>Pendente do mês</p><strong>{{ dashboard.pendingThisMonth | currency:'BRL' }}</strong><small>Parcelas abertas com vencimento no mês atual</small></article>
     <article class="summary-card"><div class="summary-top"><span class="summary-icon red">!</span>@if (dashboard.overdueCount > 0) {<span class="trend danger">Requer atenção</span>} @else {<span class="trend success">Tudo em dia</span>}</div><p>Em atraso</p><strong>{{ dashboard.overdueTotal | currency:'BRL' }}</strong><small>{{ dashboard.overdueCount }} parcelas vencidas</small></article>
     <article class="summary-card"><div class="summary-top"><span class="summary-icon green">✓</span><span class="trend success">Neste mês</span></div><p>Total pago</p><strong>{{ dashboard.paidThisMonth | currency:'BRL' }}</strong><small>Pagamentos realizados no mês</small></article>
   </div>

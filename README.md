@@ -6,14 +6,16 @@ Aplicação full-stack para organização financeira doméstica, construída com
 
 ### Usuário básico
 - Cadastro e login com senha protegida por BCrypt.
-- Dashboard com total pendente, valores em atraso e pagamentos do mês.
-- Cadastro e edição de contas por categoria, valor, vencimento e recorrência.
+- Dashboard com total pendente geral e do mês, valores em atraso e pagamentos do mês.
+- Cadastro e edição de contas por categoria, valor, vencimento e recorrência, com edição em modal centralizado.
+- Ordenação das parcelas por número, vencimento, valor ou status.
+- Filtros combináveis por nome, descrição, categoria, recorrência, status e intervalo de vencimento.
 - Parcelamento fixo de até 120 parcelas.
 - Recorrência semanal, mensal ou anual, com ou sem limite de parcelas.
 - Baixa de parcelas pagas e lista dos próximos vencimentos.
 - Links para portais de pagamento, abertos em nova aba com proteção `noopener noreferrer`.
 - Contas atribuídas a outro usuário mediante aprovação do destinatário.
-- Receitas pontuais ou mensais, incluindo salário e outras entradas.
+- Receitas pontuais ou mensais, incluindo salário e outras entradas, com edição de um mês ou de toda a série.
 - Relatório mensal com contas previstas, gastos pagos e saldos previsto e realizado.
 - Gráfico de gastos por período, posicionados pela data efetiva do pagamento.
 - Acesso restrito aos próprios dados, validado também no backend.
@@ -166,7 +168,11 @@ O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil n
 - Contas criadas antes desse recurso são reconhecidas como aprovadas, sem exigir reset do banco.
 
 ### Receitas, totais e saldos
-- Receita mensal gera a próxima entrada esperada quando é marcada como recebida.
+- Uma série mensal projeta automaticamente os próximos meses, sem depender da confirmação de recebimento.
+- A data inicial define o dia da recorrência; meses sem esse dia usam o último dia válido.
+- A edição com escopo `OCCURRENCE` altera somente o mês selecionado.
+- A edição com escopo `SERIES` altera as ocorrências pendentes e preserva os recebimentos já confirmados.
+- Excluir uma ocorrência mensal remove somente aquele mês, sem apagar a série nem recriar a ocorrência na próxima consulta.
 - **Contas previstas:** parcelas com `dueDate` no mês, pagas ou pendentes.
 - **Gasto realizado:** parcelas com `paidAt` no mês.
 - **Receitas previstas:** entradas com `receiptDate` no mês.
@@ -230,6 +236,26 @@ Exemplo de receita mensal:
 }
 ```
 
+Exemplo de alteração de toda a série de uma receita mensal:
+
+```http
+PATCH /api/incomes/{id}
+Content-Type: application/json
+```
+
+```json
+{
+  "description": "Salário",
+  "type": "SALARY",
+  "amount": 5500.00,
+  "receiptDate": "2026-12-05",
+  "recurrence": "MONTHLY",
+  "scope": "SERIES"
+}
+```
+
+Use `scope: "OCCURRENCE"` para alterar somente a ocorrência identificada por `{id}`. A recorrência de uma receita existente não pode ser trocada.
+
 ## Validação
 
 ```bash
@@ -238,13 +264,13 @@ cd frontend && npm test -- --watch=false
 cd frontend && npm run build
 ```
 
-Os testes de integração do backend usam H2 e cobrem autenticação, perfis, recorrência fixa e contínua, edição com preservação de pagamentos, validação de URLs, aprovação e autorização, receitas recorrentes, totais administrativos e separação entre previsão e realizado.
+Os testes de integração do backend usam H2 e cobrem autenticação, perfis, recorrência fixa e contínua, edição com preservação de pagamentos, validação de URLs, aprovação e autorização, projeção e edição de séries de receitas, pendente do mês, totais administrativos e separação entre previsão e realizado. Os testes do frontend cobrem os filtros combináveis, a ordenação das parcelas e a abertura da edição em modal.
 
 ## Próximos passos
 
 - Migrações versionadas com Flyway e perfis separados por ambiente.
 - Arquivamento de contas, estorno de pagamento e anexos de comprovantes.
-- Paginação, filtros por categoria e relatórios exportáveis.
+- Paginação server-side e relatórios exportáveis.
 - Refresh token rotativo e recuperação de senha.
 - Documentação OpenAPI e testes end-to-end.
 - Aplicativo Android após a estabilização do domínio e dos contratos da API.

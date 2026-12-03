@@ -65,12 +65,20 @@ public class DashboardService {
             .limit(8).map(InstallmentResponse::from).toList();
         long pendingCount = installments.stream().filter(item -> item.getStatus() == InstallmentStatus.PENDING).count();
         long overdueCount = installments.stream().filter(this::isOverdue).count();
-        return new DashboardResponse(pending(installments), overdue(installments), paidThisMonth(installments),
-            pendingCount, overdueCount, upcoming);
+        return new DashboardResponse(pending(installments), pendingThisMonth(installments), overdue(installments),
+            paidThisMonth(installments), pendingCount, overdueCount, upcoming);
     }
 
     private BigDecimal pending(List<Installment> installments) {
         return installments.stream().filter(item -> item.getStatus() == InstallmentStatus.PENDING)
+            .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal pendingThisMonth(List<Installment> installments) {
+        YearMonth currentMonth = YearMonth.now();
+        return installments.stream()
+            .filter(item -> item.getStatus() == InstallmentStatus.PENDING
+                && YearMonth.from(item.getDueDate()).equals(currentMonth))
             .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
