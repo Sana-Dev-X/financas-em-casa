@@ -15,7 +15,6 @@
 .installments { padding: 0 22px 20px; border-top: 1px solid var(--border); }.installments-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }.installments-heading p { color: var(--muted); font-size: 11px; }
 .bill-actions { display: flex; align-items: center; gap: 12px; }
 .danger-link { border: 0; color: var(--danger); background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
-.portal-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 15px; color: var(--primary); font-size: 11px; font-weight: 700; text-decoration: none; }
-.portal-link:hover { text-decoration: underline; }
+.portal-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 15px; color: var(--primary); font-size: 11px; font-weight: 700; text-decoration: none; }.portal-link:hover { text-decoration: underline; }
 @media (max-width: 900px) { .bill-summary { grid-template-columns: 40px 1fr 1fr 20px; }.bill-meta:nth-of-type(4), .bill-meta:nth-of-type(5) { display: none; }.bill-form { grid-template-columns: 1fr 1fr; }.span-3 { grid-column: span 2; } }
 @media (max-width: 580px) { .bill-form { grid-template-columns: 1fr; padding: 0 17px 20px; }.span-2, .span-3 { grid-column: span 1; }.bill-summary { grid-template-columns: 38px 1fr auto; padding: 16px; }.bill-meta { display: none; }.bill-summary .chevron { display: block; }.installments { padding: 0 12px 12px; }.installments-heading { align-items: flex-start; flex-direction: column; gap: 0; }.bill-actions { margin-bottom: 12px; } }

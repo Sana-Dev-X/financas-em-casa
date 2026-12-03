@@ -150,14 +150,15 @@ class FinanceManagementIntegrationTest {
         assertEquals(new BigDecimal("900.00"), currentReport.actualBalance());
 
         List<IncomeResponse> incomes = incomeService.list(user.id());
-        assertEquals(3, incomes.size());
+        assertEquals(13, incomes.stream().filter(item -> item.type() == IncomeType.SALARY).count());
         IncomeResponse nextSalary = incomes.stream().filter(item -> !item.received() && item.type() == IncomeType.SALARY)
             .findFirst().orElseThrow();
-        assertEquals(current.plusMonths(1).atDay(5), nextSalary.receiptDate());
+        assertEquals(current.plusMonths(12).atDay(5), nextSalary.receiptDate());
         assertFalse(nextSalary.received());
         IncomeResponse receivedSalary = incomes.stream().filter(IncomeResponse::received).findFirst().orElseThrow();
         assertThrows(ApiException.class, () -> incomeService.update(user.id(), receivedSalary.id(),
-            new IncomeRequest("Alteração indevida", IncomeType.SALARY, BigDecimal.ONE, current.atDay(5), IncomeRecurrence.NONE)));
+            new dev.sanadev.financas.income.UpdateIncomeRequest("Alteração indevida", IncomeType.SALARY, BigDecimal.ONE,
+                current.atDay(5), IncomeRecurrence.NONE, dev.sanadev.financas.income.IncomeEditScope.OCCURRENCE)));
         assertThrows(ApiException.class, () -> incomeService.delete(user.id(), receivedSalary.id()));
     }
 

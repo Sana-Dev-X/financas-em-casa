@@ -6,6 +6,7 @@ import java.util.List;
 
 public record DashboardResponse(
     BigDecimal pendingTotal,
+    BigDecimal pendingThisMonth,
     BigDecimal overdueTotal,
     BigDecimal paidThisMonth,
     long pendingCount,

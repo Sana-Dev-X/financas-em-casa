@@ -1,15 +1,18 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { categoryLabel, recurrenceLabel } from '../core/labels';
-import { Bill, Category, CreateBill, Recurrence, UpdateBill } from '../core/models';
+import { Bill, Category, CreateBill, Installment, Recurrence, UpdateBill } from '../core/models';
+
+type SortColumn = 'number' | 'dueDate' | 'amount' | 'status';
+type StatusFilter = 'ALL' | 'PENDING' | 'PAID' | 'OVERDUE';
 
 @Component({
   selector: 'app-bills-page',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, ReactiveFormsModule],
   templateUrl: './bills-page.html',
-  styleUrl: './bills-page.scss',
+  styleUrls: ['./bills-page.scss', './bills-filters.scss'],
 })
 export class BillsPage implements OnInit {
   private readonly api = inject(ApiService);
@@ -18,15 +21,36 @@ export class BillsPage implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showForm = signal(false);
+  readonly showEditModal = signal(false);
+  readonly showFilters = signal(false);
   readonly editingId = signal('');
   readonly expandedId = signal('');
   readonly payingId = signal('');
   readonly error = signal('');
   readonly notice = signal('');
+  readonly search = signal('');
+  readonly categoryFilter = signal<'ALL' | Category>('ALL');
+  readonly recurrenceFilter = signal<'ALL' | Recurrence>('ALL');
+  readonly statusFilter = signal<StatusFilter>('ALL');
+  readonly dueFrom = signal('');
+  readonly dueTo = signal('');
+  readonly sortColumn = signal<SortColumn>('dueDate');
+  readonly sortDirection = signal<'asc' | 'desc'>('asc');
   readonly categoryLabel = categoryLabel;
   readonly recurrenceLabel = recurrenceLabel;
   readonly categories: Category[] = ['HOUSING', 'UTILITIES', 'TRANSPORT', 'FOOD', 'HEALTH', 'EDUCATION', 'LEISURE', 'OTHER'];
   readonly recurrences: Recurrence[] = ['NONE', 'WEEKLY', 'MONTHLY', 'YEARLY'];
+  readonly hasActiveFilters = computed(() => Boolean(this.search() || this.categoryFilter() !== 'ALL'
+    || this.recurrenceFilter() !== 'ALL' || this.statusFilter() !== 'ALL' || this.dueFrom() || this.dueTo()));
+  readonly filteredBills = computed(() => this.bills().filter(bill => {
+    const term = this.search().trim().toLocaleLowerCase();
+    const matchesTerm = !term || `${bill.name} ${bill.description ?? ''}`.toLocaleLowerCase().includes(term);
+    const matchesCategory = this.categoryFilter() === 'ALL' || bill.category === this.categoryFilter();
+    const matchesRecurrence = this.recurrenceFilter() === 'ALL' || bill.recurrence === this.recurrenceFilter();
+    const hasInstallmentFilters = this.statusFilter() !== 'ALL' || Boolean(this.dueFrom() || this.dueTo());
+    return matchesTerm && matchesCategory && matchesRecurrence
+      && (!hasInstallmentFilters || bill.installments.some(item => this.matchesInstallmentFilters(item)));
+  }));
   readonly form = this.fb.group({
     name: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(120)]),
     description: this.fb.nonNullable.control('', Validators.maxLength(500)),
@@ -41,6 +65,9 @@ export class BillsPage implements OnInit {
 
   ngOnInit(): void { this.load(); }
 
+  @HostListener('document:keydown.escape')
+  onEscape(): void { if (this.showEditModal()) this.closeEdit(); }
+
   load(): void {
     this.api.bills().subscribe({
       next: bills => { this.bills.set(bills); this.loading.set(false); },
@@ -50,6 +77,7 @@ export class BillsPage implements OnInit {
 
   openCreate(): void {
     this.editingId.set('');
+    this.showEditModal.set(false);
     this.resetForm();
     this.showForm.set(true);
     this.error.set('');
@@ -59,24 +87,20 @@ export class BillsPage implements OnInit {
   edit(bill: Bill): void {
     this.editingId.set(bill.id);
     this.form.reset({
-      name: bill.name,
-      description: bill.description ?? '',
-      category: bill.category,
-      amount: bill.amount,
-      firstDueDate: bill.firstDueDate,
-      recurrence: bill.recurrence,
-      totalInstallments: bill.totalInstallments,
-      portalLink: bill.portalLink ?? '',
-      targetUserEmail: '',
+      name: bill.name, description: bill.description ?? '', category: bill.category, amount: bill.amount,
+      firstDueDate: bill.firstDueDate, recurrence: bill.recurrence, totalInstallments: bill.totalInstallments,
+      portalLink: bill.portalLink ?? '', targetUserEmail: '',
     });
-    this.showForm.set(true);
-    this.expandedId.set(bill.id);
+    this.showForm.set(false);
+    this.showEditModal.set(true);
     this.error.set('');
     this.notice.set('');
   }
 
-  closeForm(): void {
-    this.showForm.set(false);
+  closeForm(): void { this.showForm.set(false); this.error.set(''); }
+
+  closeEdit(): void {
+    this.showEditModal.set(false);
     this.editingId.set('');
     this.error.set('');
   }
@@ -85,12 +109,8 @@ export class BillsPage implements OnInit {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     const value = this.form.getRawValue();
     const base: UpdateBill = {
-      name: value.name,
-      description: value.description.trim() || null,
-      category: value.category,
-      amount: value.amount,
-      firstDueDate: value.firstDueDate,
-      recurrence: value.recurrence,
+      name: value.name, description: value.description.trim() || null, category: value.category,
+      amount: value.amount, firstDueDate: value.firstDueDate, recurrence: value.recurrence,
       totalInstallments: value.recurrence === 'NONE' && !value.totalInstallments ? 1 : value.totalInstallments,
       portalLink: value.portalLink.trim() || null,
     };
@@ -102,6 +122,7 @@ export class BillsPage implements OnInit {
       next: bill => {
         this.saving.set(false);
         this.showForm.set(false);
+        this.showEditModal.set(false);
         this.editingId.set('');
         this.notice.set(bill.approvalStatus === 'PENDING_APPROVAL'
           ? `Solicitação enviada. ${bill.ownerName} precisa aprovar a conta.`
@@ -129,8 +150,61 @@ export class BillsPage implements OnInit {
     });
   }
 
+  clearFilters(): void {
+    this.search.set('');
+    this.categoryFilter.set('ALL');
+    this.recurrenceFilter.set('ALL');
+    this.statusFilter.set('ALL');
+    this.dueFrom.set('');
+    this.dueTo.set('');
+  }
+
+  sortBy(column: SortColumn): void {
+    if (this.sortColumn() === column) {
+      this.sortDirection.update(direction => direction === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortColumn.set(column);
+      this.sortDirection.set('asc');
+    }
+  }
+
+  sortIcon(column: SortColumn): string {
+    if (this.sortColumn() !== column) return '↕';
+    return this.sortDirection() === 'asc' ? '↑' : '↓';
+  }
+
+  ariaSort(column: SortColumn): string {
+    if (this.sortColumn() !== column) return 'none';
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  visibleInstallments(bill: Bill): Installment[] {
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    const column = this.sortColumn();
+    return bill.installments.filter(item => this.matchesInstallmentFilters(item)).sort((a, b) => {
+      const first = column === 'status' ? this.statusWeight(a) : a[column];
+      const second = column === 'status' ? this.statusWeight(b) : b[column];
+      return (typeof first === 'string' ? first.localeCompare(String(second)) : Number(first) - Number(second)) * direction;
+    });
+  }
+
   isOverdue(date: string, status: string): boolean {
     return status === 'PENDING' && new Date(`${date}T00:00:00`) < new Date(new Date().toDateString());
+  }
+
+  private matchesInstallmentFilters(item: Installment): boolean {
+    const status = this.statusFilter();
+    const matchesStatus = status === 'ALL' || (status === 'PAID' && item.status === 'PAID')
+      || (status === 'PENDING' && item.status === 'PENDING' && !this.isOverdue(item.dueDate, item.status))
+      || (status === 'OVERDUE' && this.isOverdue(item.dueDate, item.status));
+    const matchesFrom = !this.dueFrom() || item.dueDate >= this.dueFrom();
+    const matchesTo = !this.dueTo() || item.dueDate <= this.dueTo();
+    return matchesStatus && matchesFrom && matchesTo;
+  }
+
+  private statusWeight(item: Installment): number {
+    if (item.status === 'PAID') return 2;
+    return this.isOverdue(item.dueDate, item.status) ? 0 : 1;
   }
 
   private resetForm(): void {

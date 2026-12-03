@@ -7,9 +7,12 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface IncomeRepository extends JpaRepository<Income, UUID> {
-    @EntityGraph(attributePaths = {"owner"})
+    @EntityGraph(attributePaths = {"owner", "series"})
     List<Income> findByOwnerIdOrderByReceiptDateDescCreatedAtDesc(UUID ownerId);
 
-    @EntityGraph(attributePaths = {"owner"})
+    @EntityGraph(attributePaths = {"owner", "series"})
     Optional<Income> findByIdAndOwnerId(UUID id, UUID ownerId);
+
+    @EntityGraph(attributePaths = {"owner", "series"})
+    List<Income> findBySeriesIdOrderByReceiptDateAsc(UUID seriesId);
 }

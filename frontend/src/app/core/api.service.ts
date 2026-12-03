@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  AdminDashboard, Bill, CreateBill, Dashboard, Income, IncomeInput, Installment, MonthlyReport, UpdateBill,
+  AdminDashboard, Bill, CreateBill, Dashboard, Income, IncomeInput, Installment, MonthlyReport, UpdateBill, UpdateIncome,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -59,7 +59,7 @@ export class ApiService {
     return this.http.post<Income>(`${this.url}/incomes`, payload);
   }
 
-  updateIncome(id: string, payload: IncomeInput): Observable<Income> {
+  updateIncome(id: string, payload: UpdateIncome): Observable<Income> {
     return this.http.patch<Income>(`${this.url}/incomes/${id}`, payload);
   }
 

@@ -38,7 +38,7 @@ public class IncomeController {
 
     @PatchMapping("/{incomeId}")
     public IncomeResponse update(Authentication authentication, @PathVariable UUID incomeId,
-                                 @Valid @RequestBody IncomeRequest request) {
+                                 @Valid @RequestBody UpdateIncomeRequest request) {
         return incomeService.update(CurrentUser.id(authentication), incomeId, request);
     }
 
