@@ -18,7 +18,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - run: ./mvnw test
+      - run: bash ./mvnw test
 
   frontend:
     runs-on: ubuntu-latest
