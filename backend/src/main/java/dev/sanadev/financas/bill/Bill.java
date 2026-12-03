@@ -34,11 +34,18 @@ public class Bill {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id")
+    private User createdBy;
+
     @Column(nullable = false, length = 120)
     private String name;
 
     @Column(length = 500)
     private String description;
+
+    @Column(length = 500)
+    private String portalLink;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -56,6 +63,12 @@ public class Bill {
 
     private Integer totalInstallments;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private ApprovalStatus approvalStatus;
+
+    private Instant respondedAt;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -65,8 +78,10 @@ public class Bill {
     protected Bill() {
     }
 
-    public Bill(User owner, String name, String description, Category category, BigDecimal amount,
-                LocalDate firstDueDate, RecurrenceType recurrence, Integer totalInstallments) {
+    public Bill(User createdBy, User owner, String name, String description, Category category, BigDecimal amount,
+                LocalDate firstDueDate, RecurrenceType recurrence, Integer totalInstallments, String portalLink,
+                ApprovalStatus approvalStatus) {
+        this.createdBy = createdBy;
         this.owner = owner;
         this.name = name;
         this.description = description;
@@ -75,20 +90,54 @@ public class Bill {
         this.firstDueDate = firstDueDate;
         this.recurrence = recurrence;
         this.totalInstallments = totalInstallments;
+        this.portalLink = portalLink;
+        this.approvalStatus = approvalStatus;
     }
 
     @PrePersist
-    void onCreate() { this.createdAt = Instant.now(); }
+    void onCreate() {
+        this.createdAt = Instant.now();
+        if (this.createdBy == null) this.createdBy = this.owner;
+        if (this.approvalStatus == null) this.approvalStatus = ApprovalStatus.APPROVED;
+    }
 
+    public void update(String name, String description, Category category, BigDecimal amount, LocalDate firstDueDate,
+                       RecurrenceType recurrence, Integer totalInstallments, String portalLink) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+        this.amount = amount;
+        this.firstDueDate = firstDueDate;
+        this.recurrence = recurrence;
+        this.totalInstallments = totalInstallments;
+        this.portalLink = portalLink;
+    }
+
+    public void approve() {
+        this.approvalStatus = ApprovalStatus.APPROVED;
+        this.respondedAt = Instant.now();
+    }
+
+    public void reject() {
+        this.approvalStatus = ApprovalStatus.REJECTED;
+        this.respondedAt = Instant.now();
+    }
+
+    public boolean isApproved() { return getApprovalStatus() == ApprovalStatus.APPROVED; }
+    public boolean isShared() { return !getCreatedBy().getId().equals(owner.getId()); }
     public UUID getId() { return id; }
     public User getOwner() { return owner; }
+    public User getCreatedBy() { return createdBy == null ? owner : createdBy; }
     public String getName() { return name; }
     public String getDescription() { return description; }
+    public String getPortalLink() { return portalLink; }
     public Category getCategory() { return category; }
     public BigDecimal getAmount() { return amount; }
     public LocalDate getFirstDueDate() { return firstDueDate; }
     public RecurrenceType getRecurrence() { return recurrence; }
     public Integer getTotalInstallments() { return totalInstallments; }
+    public ApprovalStatus getApprovalStatus() { return approvalStatus == null ? ApprovalStatus.APPROVED : approvalStatus; }
+    public Instant getRespondedAt() { return respondedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public List<Installment> getInstallments() { return installments; }
 }

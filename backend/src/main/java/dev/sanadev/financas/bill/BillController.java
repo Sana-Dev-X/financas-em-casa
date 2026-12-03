@@ -37,9 +37,35 @@ public class BillController {
         return billService.list(CurrentUser.id(authentication));
     }
 
+    @GetMapping("/bills/shared/incoming")
+    public List<BillResponse> incoming(Authentication authentication) {
+        return billService.incoming(CurrentUser.id(authentication));
+    }
+
+    @GetMapping("/bills/shared/outgoing")
+    public List<BillResponse> outgoing(Authentication authentication) {
+        return billService.outgoing(CurrentUser.id(authentication));
+    }
+
     @GetMapping("/bills/{billId}")
     public BillResponse get(Authentication authentication, @PathVariable UUID billId) {
         return billService.get(CurrentUser.id(authentication), billId);
+    }
+
+    @PatchMapping("/bills/{billId}")
+    public BillResponse update(Authentication authentication, @PathVariable UUID billId,
+                               @Valid @RequestBody UpdateBillRequest request) {
+        return billService.update(CurrentUser.id(authentication), billId, request);
+    }
+
+    @PatchMapping("/bills/{billId}/approve")
+    public BillResponse approve(Authentication authentication, @PathVariable UUID billId) {
+        return billService.approve(CurrentUser.id(authentication), billId);
+    }
+
+    @PatchMapping("/bills/{billId}/reject")
+    public BillResponse reject(Authentication authentication, @PathVariable UUID billId) {
+        return billService.reject(CurrentUser.id(authentication), billId);
     }
 
     @DeleteMapping("/bills/{billId}")

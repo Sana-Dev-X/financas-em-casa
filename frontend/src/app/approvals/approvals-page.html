@@ -1,0 +1,31 @@
+<section class="page-heading">
+  <div><p class="eyebrow">CONTAS COMPARTILHADAS</p><h1>Aprovações</h1><p>Revise contas atribuídas a você e acompanhe suas solicitações.</p></div>
+</section>
+@if (error()) { <div class="alert">{{ error() }} <button (click)="load()">Tentar novamente</button></div> }
+@if (loading()) { <div class="skeleton table-placeholder"></div> } @else {
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Recebidas</h2><p>Ao aprovar, a conta entra nos seus totais e você poderá registrar os pagamentos.</p></div><span class="count-badge">{{ incoming().length }}</span></div>
+    @if (incoming().length) {
+      <div class="request-list">
+        @for (bill of incoming(); track bill.id) {
+          <article class="request-card">
+            <span class="bill-icon large-icon">⌂</span>
+            <div class="request-main"><strong>{{ bill.name }}</strong><p>{{ categoryLabel(bill.category) }} · {{ recurrenceLabel(bill.recurrence) }} · Enviada por {{ bill.createdByName }}</p>@if (bill.description) {<small>{{ bill.description }}</small>}</div>
+            <div class="request-value"><small>VALOR DA PARCELA</small><strong>{{ bill.amount | currency:'BRL' }}</strong><span>1º venc. {{ bill.firstDueDate | date:'dd/MM/yyyy' }}</span></div>
+            <div class="request-actions"><button class="primary-button" [disabled]="busyId() === bill.id" (click)="approve(bill)">Aprovar</button><button class="secondary-button" [disabled]="busyId() === bill.id" (click)="reject(bill)">Rejeitar</button></div>
+          </article>
+        }
+      </div>
+    } @else { <div class="empty-state"><span>✓</span><h3>Nenhuma solicitação pendente</h3><p>Quando alguém atribuir uma conta a você, ela aparecerá aqui.</p></div> }
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Enviadas</h2><p>Contas que você cadastrou em nome de outras pessoas.</p></div><a routerLink="/contas">Nova conta →</a></div>
+    @if (outgoing().length) {
+      <div class="table-wrap"><table><thead><tr><th>CONTA</th><th>DESTINATÁRIO</th><th>VALOR</th><th>VENCIMENTO</th><th>STATUS</th></tr></thead><tbody>
+        @for (bill of outgoing(); track bill.id) {
+          <tr><td><strong>{{ bill.name }}</strong></td><td>{{ bill.ownerName }}</td><td class="amount">{{ bill.amount | currency:'BRL' }}</td><td>{{ bill.firstDueDate | date:'dd/MM/yyyy' }}</td><td><span class="status" [class.paid]="bill.approvalStatus === 'APPROVED'" [class.late]="bill.approvalStatus === 'REJECTED'">{{ statusLabel(bill.approvalStatus) }}</span></td></tr>
+        }
+      </tbody></table></div>
+    } @else { <div class="empty-state"><span>↗</span><h3>Nenhuma conta enviada</h3><p>Informe o e-mail do destinatário ao cadastrar uma conta.</p><a routerLink="/contas">Ir para minhas contas</a></div> }
+  </section>
+}

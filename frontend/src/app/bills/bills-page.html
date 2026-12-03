@@ -1,7 +1,12 @@
-<section class="page-heading"><div><p class="eyebrow">CONTROLE FINANCEIRO</p><h1>Minhas contas</h1><p>Cadastre despesas, acompanhe parcelas e registre pagamentos.</p></div><button class="primary-button" (click)="toggleForm()">{{ showForm() ? '× Fechar' : '+ Nova conta' }}</button></section>
+<section class="page-heading">
+  <div><p class="eyebrow">CONTROLE FINANCEIRO</p><h1>Minhas contas</h1><p>Cadastre, edite e acompanhe cada vencimento.</p></div>
+  <button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova conta' }}</button>
+</section>
+@if (notice()) { <div class="notice">{{ notice() }}</div> }
 @if (error()) { <div class="alert">{{ error() }}</div> }
 @if (showForm()) {
-  <section class="panel form-panel"><div class="panel-heading"><div><h2>Nova conta</h2><p>O valor informado será aplicado a cada parcela.</p></div></div>
+  <section class="panel form-panel">
+    <div class="panel-heading"><div><h2>{{ editingId() ? 'Editar conta' : 'Nova conta' }}</h2><p>{{ editingId() ? 'Somente parcelas pendentes serão recalculadas.' : 'O valor informado será aplicado a cada parcela.' }}</p></div></div>
     <form class="bill-form" [formGroup]="form" (ngSubmit)="submit()">
       <label class="span-2">Nome da conta<input formControlName="name" placeholder="Ex.: Aluguel, internet, curso..."></label>
       <label>Categoria<select formControlName="category">@for (category of categories; track category) {<option [value]="category">{{ categoryLabel(category) }}</option>}</select></label>
@@ -9,13 +14,17 @@
       <label>Primeiro vencimento<input type="date" formControlName="firstDueDate"></label>
       <label>Recorrência<select formControlName="recurrence">@for (recurrence of recurrences; track recurrence) {<option [value]="recurrence">{{ recurrenceLabel(recurrence) }}</option>}</select></label>
       <label>Número de parcelas<input type="number" min="1" max="120" formControlName="totalInstallments" placeholder="Vazio = sem limite"><small>Para recorrência contínua, deixe vazio.</small></label>
+      <label class="span-2">Link do portal de pagamento<input type="url" formControlName="portalLink" placeholder="https://portal.exemplo.com"><small>Opcional; somente links http ou https.</small></label>
+      @if (!editingId()) {
+        <label>Em nome de outro usuário<input type="email" formControlName="targetUserEmail" placeholder="email@exemplo.com"><small>Opcional; o destinatário precisará aprovar.</small></label>
+      }
       <label class="span-3">Descrição (opcional)<textarea formControlName="description" rows="2" placeholder="Algum detalhe importante?"></textarea></label>
-      <div class="form-actions span-3"><button type="button" class="secondary-button" (click)="toggleForm()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving()">{{ saving() ? 'Salvando...' : 'Cadastrar conta' }}</button></div>
+      <div class="form-actions span-3"><button type="button" class="secondary-button" (click)="closeForm()">Cancelar</button><button type="submit" class="primary-button" [disabled]="saving()">{{ saving() ? 'Salvando...' : editingId() ? 'Salvar alterações' : 'Cadastrar conta' }}</button></div>
     </form>
   </section>
 }
 @if (loading()) { <div class="skeleton table-placeholder"></div> } @else if (!bills().length) {
-  <section class="panel empty-state large"><span>▤</span><h2>Sua lista está vazia</h2><p>Cadastre uma conta para começar a acompanhar seus vencimentos.</p><button class="primary-button" (click)="toggleForm()">Cadastrar primeira conta</button></section>
+  <section class="panel empty-state large"><span>▤</span><h2>Sua lista está vazia</h2><p>Cadastre uma conta para começar a acompanhar seus vencimentos.</p><button class="primary-button" (click)="openCreate()">Cadastrar primeira conta</button></section>
 } @else {
   <div class="bill-list">
     @for (bill of bills(); track bill.id) {
@@ -27,9 +36,11 @@
           <span class="bill-meta"><small>PENDENTE</small><strong>{{ bill.pendingAmount | currency:'BRL' }}</strong></span><span class="chevron">{{ expandedId() === bill.id ? '⌃' : '⌄' }}</span>
         </button>
         @if (expandedId() === bill.id) {
-          <div class="installments"><div class="installments-heading"><p>{{ bill.description || 'Acompanhe os pagamentos desta conta.' }}</p><button class="danger-link" (click)="delete(bill)">Excluir conta</button></div>
+          <div class="installments">
+            <div class="installments-heading"><p>{{ bill.description || 'Acompanhe os pagamentos desta conta.' }}</p><div class="bill-actions"><button class="small-button" (click)="edit(bill)">Editar</button><button class="danger-link" (click)="delete(bill)">Excluir conta</button></div></div>
+            @if (bill.portalLink) { <a class="portal-link" [href]="bill.portalLink" target="_blank" rel="noopener noreferrer">Abrir portal de pagamento <span>↗</span></a> }
             <div class="table-wrap"><table><thead><tr><th>PARCELA</th><th>VENCIMENTO</th><th>VALOR</th><th>STATUS</th><th></th></tr></thead><tbody>
-              @for (item of bill.installments; track item.id) {<tr><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item.dueDate, item.status)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="item.status === 'PAID'" [class.late]="isOverdue(item.dueDate, item.status)">{{ item.status === 'PAID' ? 'Paga' : isOverdue(item.dueDate, item.status) ? 'Em atraso' : 'Pendente' }}</span></td><td>@if (item.status === 'PENDING') {<button class="small-button" (click)="pay(bill, item.id)" [disabled]="payingId() === item.id">Marcar pago</button>}</td></tr>}
+              @for (item of bill.installments; track item.id) {<tr><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item.dueDate, item.status)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="item.status === 'PAID'" [class.late]="isOverdue(item.dueDate, item.status)">{{ item.status === 'PAID' ? 'Paga' : isOverdue(item.dueDate, item.status) ? 'Em atraso' : 'Pendente' }}</span></td><td>@if (item.status === 'PENDING') {<button class="small-button" (click)="pay(item.id)" [disabled]="payingId() === item.id">Marcar pago</button>}</td></tr>}
             </tbody></table></div>
           </div>
         }

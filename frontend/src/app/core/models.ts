@@ -2,6 +2,9 @@ export type Role = 'BASIC' | 'ADMIN';
 export type Category = 'HOUSING' | 'UTILITIES' | 'TRANSPORT' | 'FOOD' | 'HEALTH' | 'EDUCATION' | 'LEISURE' | 'OTHER';
 export type Recurrence = 'NONE' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 export type InstallmentStatus = 'PENDING' | 'PAID';
+export type ApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+export type IncomeType = 'SALARY' | 'OTHER';
+export type IncomeRecurrence = 'NONE' | 'MONTHLY';
 
 export interface User {
   id: string;
@@ -33,8 +36,13 @@ export interface Bill {
   id: string;
   ownerId: string;
   ownerName: string;
+  createdById: string;
+  createdByName: string;
+  approvalStatus: ApprovalStatus;
+  respondedAt: string | null;
   name: string;
   description: string | null;
+  portalLink: string | null;
   category: Category;
   amount: number;
   firstDueDate: string;
@@ -46,7 +54,7 @@ export interface Bill {
   installments: Installment[];
 }
 
-export interface CreateBill {
+export interface UpdateBill {
   name: string;
   description: string | null;
   category: Category;
@@ -54,6 +62,40 @@ export interface CreateBill {
   firstDueDate: string;
   recurrence: Recurrence;
   totalInstallments: number | null;
+  portalLink: string | null;
+}
+
+export interface CreateBill extends UpdateBill {
+  targetUserEmail: string | null;
+}
+
+export interface Income {
+  id: string;
+  description: string;
+  type: IncomeType;
+  amount: number;
+  receiptDate: string;
+  recurrence: IncomeRecurrence;
+  receivedAt: string | null;
+  received: boolean;
+}
+
+export interface IncomeInput {
+  description: string;
+  type: IncomeType;
+  amount: number;
+  receiptDate: string;
+  recurrence: IncomeRecurrence;
+}
+
+export interface MonthlyReport {
+  month: string;
+  expectedBills: number;
+  paidExpenses: number;
+  expectedIncomes: number;
+  receivedIncomes: number;
+  projectedBalance: number;
+  actualBalance: number;
 }
 
 export interface Dashboard {
