@@ -3,9 +3,24 @@ export type Category = 'HOUSING' | 'UTILITIES' | 'TRANSPORT' | 'FOOD' | 'HEALTH'
 export type Recurrence = 'NONE' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 export type InstallmentStatus = 'PENDING' | 'PAID';
 export type ApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+export type TransferStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 export type IncomeType = 'SALARY' | 'OTHER';
 export type IncomeRecurrence = 'NONE' | 'MONTHLY';
 export type IncomeEditScope = 'OCCURRENCE' | 'SERIES';
+export type AuditAction = 'UPDATED' | 'DELETED' | 'PAID' | 'RECEIVED'
+  | 'TRANSFER_REQUESTED' | 'TRANSFER_APPROVED' | 'TRANSFER_REJECTED';
+
+export interface AuditLog {
+  id: string;
+  entityType: 'BILL' | 'INCOME';
+  entityId: string;
+  action: AuditAction;
+  actorName: string;
+  summary: string;
+  previousValues: string | null;
+  currentValues: string | null;
+  occurredAt: string;
+}
 
 export interface User {
   id: string;
@@ -52,6 +67,13 @@ export interface Bill {
   paidInstallments: number;
   pendingInstallments: number;
   pendingAmount: number;
+  transferRecipientId: string | null;
+  transferRecipientName: string | null;
+  transferRequestedById: string | null;
+  transferRequestedByName: string | null;
+  transferStatus: TransferStatus | null;
+  transferRequestedAt: string | null;
+  transferRespondedAt: string | null;
   installments: Installment[];
 }
 

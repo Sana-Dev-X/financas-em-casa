@@ -22,6 +22,12 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
     @EntityGraph(attributePaths = {"owner", "createdBy", "installments"})
     Optional<Bill> findByIdAndOwnerId(UUID id, UUID ownerId);
 
-    @EntityGraph(attributePaths = {"owner", "createdBy", "installments"})
+    @EntityGraph(attributePaths = {"owner", "createdBy", "transferRecipient", "transferRequestedBy", "installments"})
     Optional<Bill> findWithDetailsById(UUID id);
+
+    @EntityGraph(attributePaths = {"owner", "createdBy", "transferRecipient", "transferRequestedBy", "installments"})
+    List<Bill> findByTransferRecipientIdAndTransferStatusOrderByTransferRequestedAtDesc(UUID recipientId, TransferStatus status);
+
+    @EntityGraph(attributePaths = {"owner", "createdBy", "transferRecipient", "transferRequestedBy", "installments"})
+    List<Bill> findByTransferRequestedByIdOrderByTransferRequestedAtDesc(UUID requesterId);
 }

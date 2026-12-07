@@ -11,6 +11,8 @@ interface ChartPoint {
   label: string;
 }
 
+type SortColumn = keyof MonthlyReport;
+
 @Component({
   selector: 'app-reports-page',
   imports: [CurrencyPipe, ReactiveFormsModule],
@@ -23,11 +25,23 @@ export class ReportsPage implements OnInit {
   readonly data = signal<MonthlyReport[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
+  readonly sortColumn = signal<SortColumn>('month');
+  readonly sortDirection = signal<'asc' | 'desc'>('asc');
   readonly form = this.fb.group({
     from: this.fb.nonNullable.control(this.monthOffset(-5), Validators.required),
     to: this.fb.nonNullable.control(this.monthOffset(0), Validators.required),
   });
   readonly latest = computed(() => this.data().at(-1) ?? null);
+  readonly sortedData = computed(() => {
+    const column = this.sortColumn();
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+    return [...this.data()].sort((a, b) => {
+      const first = a[column];
+      const second = b[column];
+      const comparison = typeof first === 'string' ? first.localeCompare(String(second)) : first - Number(second);
+      return (comparison || a.month.localeCompare(b.month)) * direction;
+    });
+  });
   readonly maxExpense = computed(() => Math.max(...this.data().map(item => item.paidExpenses), 0));
   readonly chartPoints = computed<ChartPoint[]>(() => {
     const items = this.data();
@@ -64,6 +78,25 @@ export class ReportsPage implements OnInit {
   setPeriod(months: number): void {
     this.form.setValue({ from: this.monthOffset(-(months - 1)), to: this.monthOffset(0) });
     this.load();
+  }
+
+  sortBy(column: SortColumn): void {
+    if (this.sortColumn() === column) {
+      this.sortDirection.update(direction => direction === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortColumn.set(column);
+      this.sortDirection.set('asc');
+    }
+  }
+
+  sortIcon(column: SortColumn): string {
+    if (this.sortColumn() !== column) return '↕';
+    return this.sortDirection() === 'asc' ? '↑' : '↓';
+  }
+
+  ariaSort(column: SortColumn): string {
+    if (this.sortColumn() !== column) return 'none';
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
   }
 
   formatMonth(value: string): string {

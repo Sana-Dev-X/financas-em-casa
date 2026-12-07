@@ -14,6 +14,8 @@ const internet: Bill = {
   approvalStatus: 'APPROVED', respondedAt: null, name: 'Internet', description: 'Plano residencial', portalLink: null,
   category: 'UTILITIES', amount: 99.9, firstDueDate: '2026-11-05', recurrence: 'MONTHLY', totalInstallments: null,
   paidInstallments: 1, pendingInstallments: 1, pendingAmount: 99.9,
+  transferRecipientId: null, transferRecipientName: null, transferRequestedById: null, transferRequestedByName: null,
+  transferStatus: null, transferRequestedAt: null, transferRespondedAt: null,
   installments: [installment('i-2', 2, '2026-12-05', 99.9, 'PENDING'), installment('i-1', 1, '2026-11-05', 90, 'PAID')],
 };
 const rent: Bill = {

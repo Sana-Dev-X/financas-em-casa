@@ -48,7 +48,7 @@ class FinanceManagementIntegrationTest {
     @Autowired ReportService reportService;
 
     @Test
-    void shouldEditOnlyPendingInstallmentsAndRejectInvalidReduction() {
+    void shouldEditPaidInstallmentsWithoutChangingPaymentMetadataAndRejectInvalidReduction() {
         UserResponse user = register("Maria", "maria-edit@example.com");
         BillResponse bill = billService.create(user.id(), new CreateBillRequest("Curso", null, Category.EDUCATION,
             new BigDecimal("250.00"), LocalDate.of(2026, 12, 10), RecurrenceType.NONE, 3, null, null));
@@ -64,8 +64,8 @@ class FinanceManagementIntegrationTest {
         InstallmentResponse preserved = updated.installments().stream()
             .filter(item -> item.number() == 2).findFirst().orElseThrow();
         assertEquals(InstallmentStatus.PAID, preserved.status());
-        assertEquals(new BigDecimal("250.00"), preserved.amount());
-        assertEquals(originalPaid.dueDate(), preserved.dueDate());
+        assertEquals(new BigDecimal("350.00"), preserved.amount());
+        assertEquals(LocalDate.of(2027, 2, 15), preserved.dueDate());
         assertEquals(paidAt, preserved.paidAt());
         assertTrue(updated.installments().stream().filter(item -> item.status() == InstallmentStatus.PENDING)
             .allMatch(item -> item.amount().equals(new BigDecimal("350.00"))));
@@ -156,10 +156,14 @@ class FinanceManagementIntegrationTest {
         assertEquals(current.plusMonths(12).atDay(5), nextSalary.receiptDate());
         assertFalse(nextSalary.received());
         IncomeResponse receivedSalary = incomes.stream().filter(IncomeResponse::received).findFirst().orElseThrow();
-        assertThrows(ApiException.class, () -> incomeService.update(user.id(), receivedSalary.id(),
-            new dev.sanadev.financas.income.UpdateIncomeRequest("Alteração indevida", IncomeType.SALARY, BigDecimal.ONE,
-                current.atDay(5), IncomeRecurrence.NONE, dev.sanadev.financas.income.IncomeEditScope.OCCURRENCE)));
-        assertThrows(ApiException.class, () -> incomeService.delete(user.id(), receivedSalary.id()));
+        IncomeResponse corrected = incomeService.update(user.id(), receivedSalary.id(),
+            new dev.sanadev.financas.income.UpdateIncomeRequest("Salário corrigido", IncomeType.SALARY,
+                new BigDecimal("1100.00"), current.atDay(5), IncomeRecurrence.MONTHLY,
+                dev.sanadev.financas.income.IncomeEditScope.OCCURRENCE));
+        assertTrue(corrected.received());
+        assertEquals(receivedSalary.receivedAt(), corrected.receivedAt());
+        incomeService.delete(user.id(), receivedSalary.id());
+        assertTrue(incomeService.list(user.id()).stream().noneMatch(item -> item.id().equals(receivedSalary.id())));
     }
 
     private UserResponse register(String name, String email) {

@@ -2,15 +2,16 @@ import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../core/api.service';
+import { AuditTrail } from '../core/audit-trail';
 import { categoryLabel, recurrenceLabel } from '../core/labels';
-import { Bill, Category, CreateBill, Installment, Recurrence, UpdateBill } from '../core/models';
+import { AuditLog, Bill, Category, CreateBill, Installment, Recurrence, UpdateBill } from '../core/models';
 
 type SortColumn = 'number' | 'dueDate' | 'amount' | 'status';
 type StatusFilter = 'ALL' | 'PENDING' | 'PAID' | 'OVERDUE';
 
 @Component({
   selector: 'app-bills-page',
-  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, ReactiveFormsModule],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, ReactiveFormsModule, AuditTrail],
   templateUrl: './bills-page.html',
   styleUrls: ['./bills-page.scss', './bills-filters.scss'],
 })
@@ -36,6 +37,12 @@ export class BillsPage implements OnInit {
   readonly dueTo = signal('');
   readonly sortColumn = signal<SortColumn>('dueDate');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  readonly historyBill = signal<Bill | null>(null);
+  readonly auditLogs = signal<AuditLog[]>([]);
+  readonly historyLoading = signal(false);
+  readonly historyError = signal('');
+  readonly transferTarget = signal<Bill | null>(null);
+  readonly transferring = signal(false);
   readonly categoryLabel = categoryLabel;
   readonly recurrenceLabel = recurrenceLabel;
   readonly categories: Category[] = ['HOUSING', 'UTILITIES', 'TRANSPORT', 'FOOD', 'HEALTH', 'EDUCATION', 'LEISURE', 'OTHER'];
@@ -62,11 +69,17 @@ export class BillsPage implements OnInit {
     portalLink: this.fb.nonNullable.control('', Validators.maxLength(500)),
     targetUserEmail: this.fb.nonNullable.control('', [Validators.email, Validators.maxLength(160)]),
   });
+  readonly transferForm = this.fb.group({
+    targetUserEmail: this.fb.nonNullable.control('', [Validators.required, Validators.email, Validators.maxLength(160)]),
+  });
 
   ngOnInit(): void { this.load(); }
 
   @HostListener('document:keydown.escape')
-  onEscape(): void { if (this.showEditModal()) this.closeEdit(); }
+  onEscape(): void {
+    if (this.showEditModal()) this.closeEdit();
+    if (this.transferTarget()) this.closeTransfer();
+  }
 
   load(): void {
     this.api.bills().subscribe({
@@ -126,7 +139,7 @@ export class BillsPage implements OnInit {
         this.editingId.set('');
         this.notice.set(bill.approvalStatus === 'PENDING_APPROVAL'
           ? `Solicitação enviada. ${bill.ownerName} precisa aprovar a conta.`
-          : editing ? 'Conta atualizada. As parcelas pagas foram preservadas.' : 'Conta cadastrada com sucesso.');
+          : editing ? 'Conta atualizada. A alteração foi registrada no histórico.' : 'Conta cadastrada com sucesso.');
         this.resetForm();
         this.load();
       },
@@ -143,10 +156,51 @@ export class BillsPage implements OnInit {
   }
 
   delete(bill: Bill): void {
-    if (!confirm(`Excluir “${bill.name}” e todas as suas parcelas?`)) return;
+    if (!confirm(`Excluir “${bill.name}” e todas as suas parcelas? O histórico de auditoria será preservado.`)) return;
     this.api.deleteBill(bill.id).subscribe({
       next: () => this.load(),
-      error: () => this.error.set('Não foi possível excluir a conta.'),
+      error: error => this.error.set(error.error?.message ?? 'Não foi possível excluir a conta.'),
+    });
+  }
+
+  openHistory(bill: Bill): void {
+    this.historyBill.set(bill);
+    this.auditLogs.set([]);
+    this.historyError.set('');
+    this.historyLoading.set(true);
+    this.api.auditTrail('BILL', bill.id).subscribe({
+      next: logs => { this.auditLogs.set(logs); this.historyLoading.set(false); },
+      error: () => { this.historyLoading.set(false); this.historyError.set('Não foi possível carregar o histórico.'); },
+    });
+  }
+
+  closeHistory(): void { this.historyBill.set(null); this.auditLogs.set([]); }
+
+  openTransfer(bill: Bill): void {
+    this.transferForm.reset({ targetUserEmail: '' });
+    this.transferTarget.set(bill);
+    this.error.set('');
+  }
+
+  closeTransfer(): void { this.transferTarget.set(null); this.error.set(''); }
+
+  submitTransfer(): void {
+    if (this.transferForm.invalid) { this.transferForm.markAllAsTouched(); return; }
+    const bill = this.transferTarget();
+    if (!bill) return;
+    const email = this.transferForm.getRawValue().targetUserEmail.trim();
+    this.transferring.set(true);
+    this.api.transferBill(bill.id, email).subscribe({
+      next: response => {
+        this.transferring.set(false);
+        this.closeTransfer();
+        this.notice.set(`Transferência enviada. ${response.transferRecipientName} precisa aprovar para assumir a conta.`);
+        this.load();
+      },
+      error: error => {
+        this.transferring.set(false);
+        this.error.set(error.error?.message ?? 'Não foi possível solicitar a transferência.');
+      },
     });
   }
 

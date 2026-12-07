@@ -12,3 +12,5 @@
 .count-badge { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; color: var(--primary); background: var(--active); font-size: 11px; font-weight: 700; }
 @media (max-width: 900px) { .request-card { grid-template-columns: 42px 1fr auto; }.request-value { grid-column: 2; }.request-actions { grid-column: 3; grid-row: 1 / span 2; } }
 @media (max-width: 600px) { .request-card { grid-template-columns: 36px 1fr; padding: 17px; }.request-value, .request-actions { grid-column: 2; grid-row: auto; }.request-actions { justify-content: flex-start; } }
+
+.request-type { display: block; margin-bottom: 6px; color: var(--primary); font-size: 8px; font-weight: 800; letter-spacing: .8px; }

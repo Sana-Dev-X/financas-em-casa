@@ -1,5 +1,8 @@
 package dev.sanadev.financas.bill;
 
+import dev.sanadev.financas.audit.AuditAction;
+import dev.sanadev.financas.audit.AuditEntityType;
+import dev.sanadev.financas.audit.AuditService;
 import dev.sanadev.financas.common.ApiException;
 import dev.sanadev.financas.installment.Installment;
 import dev.sanadev.financas.installment.InstallmentRepository;
@@ -11,6 +14,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,11 +29,14 @@ public class BillService {
     private final BillRepository billRepository;
     private final InstallmentRepository installmentRepository;
     private final UserService userService;
+    private final AuditService auditService;
 
-    public BillService(BillRepository billRepository, InstallmentRepository installmentRepository, UserService userService) {
+    public BillService(BillRepository billRepository, InstallmentRepository installmentRepository, UserService userService,
+                       AuditService auditService) {
         this.billRepository = billRepository;
         this.installmentRepository = installmentRepository;
         this.userService = userService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -53,13 +60,21 @@ public class BillService {
 
     @Transactional(readOnly = true)
     public List<BillResponse> incoming(UUID ownerId) {
-        return billRepository.findByOwnerIdAndApprovalStatusOrderByCreatedAtDesc(ownerId, ApprovalStatus.PENDING_APPROVAL)
-            .stream().map(BillResponse::from).toList();
+        Map<UUID, Bill> requests = new LinkedHashMap<>();
+        billRepository.findByOwnerIdAndApprovalStatusOrderByCreatedAtDesc(ownerId, ApprovalStatus.PENDING_APPROVAL)
+            .forEach(bill -> requests.put(bill.getId(), bill));
+        billRepository.findByTransferRecipientIdAndTransferStatusOrderByTransferRequestedAtDesc(
+            ownerId, TransferStatus.PENDING_APPROVAL).forEach(bill -> requests.put(bill.getId(), bill));
+        return requests.values().stream().map(BillResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
     public List<BillResponse> outgoing(UUID creatorId) {
-        return billRepository.findSharedByCreatorId(creatorId).stream().map(BillResponse::from).toList();
+        Map<UUID, Bill> requests = new LinkedHashMap<>();
+        billRepository.findSharedByCreatorId(creatorId).forEach(bill -> requests.put(bill.getId(), bill));
+        billRepository.findByTransferRequestedByIdOrderByTransferRequestedAtDesc(creatorId)
+            .forEach(bill -> requests.put(bill.getId(), bill));
+        return requests.values().stream().map(BillResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -70,12 +85,20 @@ public class BillService {
     @Transactional
     public BillResponse update(UUID userId, UUID billId, UpdateBillRequest request) {
         Bill bill = findEditable(userId, billId);
+        User actor = userService.getEntity(userId);
+        String previous = snapshot(bill);
         String portalLink = validatePortal(request.portalLink());
         if (bill.isApproved()) validateInstallmentReduction(bill, request.normalizedInstallments());
         bill.update(request.name().trim(), normalizeText(request.description()), request.category(), request.amount(),
             request.firstDueDate(), request.recurrence(), request.normalizedInstallments(), portalLink);
-        if (bill.isApproved()) synchronizePendingInstallments(bill);
-        return BillResponse.from(billRepository.saveAndFlush(bill));
+        if (bill.isApproved()) synchronizeInstallments(bill);
+        Bill saved = billRepository.saveAndFlush(bill);
+        long paid = saved.getInstallments().stream().filter(item -> item.getStatus() == InstallmentStatus.PAID).count();
+        String summary = paid > 0
+            ? "Conta atualizada; valores e vencimentos das parcelas pagas foram corrigidos sem alterar suas confirmações."
+            : "Dados da conta atualizados.";
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.UPDATED, actor, summary, previous, snapshot(saved));
+        return BillResponse.from(saved);
     }
 
     @Transactional
@@ -94,12 +117,67 @@ public class BillService {
     }
 
     @Transactional
+    public BillResponse requestTransfer(UUID ownerId, UUID billId, TransferBillRequest request) {
+        Bill bill = findOwned(ownerId, billId);
+        if (!bill.isApproved()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Somente contas aprovadas podem ser transferidas.");
+        }
+        if (bill.hasPendingTransfer()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Esta conta já possui uma transferência aguardando resposta.");
+        }
+        User actor = userService.getEntity(ownerId);
+        User recipient = userService.getByEmail(request.targetUserEmail());
+        if (recipient.getId().equals(ownerId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Escolha outro usuário para transferir a conta.");
+        }
+        String previous = snapshot(bill);
+        bill.requestTransfer(recipient);
+        Bill saved = billRepository.saveAndFlush(bill);
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_REQUESTED, actor,
+            "Transferência solicitada para " + recipient.getName() + ".", previous, snapshot(saved));
+        return BillResponse.from(saved);
+    }
+
+    @Transactional
+    public BillResponse approveTransfer(UUID recipientId, UUID billId) {
+        Bill bill = findPendingTransfer(recipientId, billId);
+        User actor = userService.getEntity(recipientId);
+        String previousOwner = bill.getOwner().getName();
+        String previous = snapshot(bill);
+        bill.approveTransfer();
+        Bill saved = billRepository.saveAndFlush(bill);
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_APPROVED, actor,
+            "Transferência aprovada; propriedade alterada de " + previousOwner + " para " + actor.getName() + ".",
+            previous, snapshot(saved));
+        return BillResponse.from(saved);
+    }
+
+    @Transactional
+    public BillResponse rejectTransfer(UUID recipientId, UUID billId) {
+        Bill bill = findPendingTransfer(recipientId, billId);
+        User actor = userService.getEntity(recipientId);
+        String previous = snapshot(bill);
+        bill.rejectTransfer();
+        Bill saved = billRepository.saveAndFlush(bill);
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_REJECTED, actor,
+            "Transferência rejeitada; a conta permaneceu com " + saved.getOwner().getName() + ".", previous, snapshot(saved));
+        return BillResponse.from(saved);
+    }
+
+    @Transactional
     public void delete(UUID userId, UUID billId) {
         Bill bill = billRepository.findWithDetailsById(billId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Conta não encontrada."));
         boolean canDelete = bill.isApproved() ? bill.getOwner().getId().equals(userId)
             : bill.getCreatedBy().getId().equals(userId);
         if (!canDelete) throw new ApiException(HttpStatus.NOT_FOUND, "Conta não encontrada.");
+        if (bill.hasPendingTransfer()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Aguarde a resposta da transferência antes de excluir a conta.");
+        }
+        User actor = userService.getEntity(userId);
+        String previous = snapshot(bill);
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.DELETED, actor,
+            "Conta e suas parcelas foram excluídas.", previous, "Registro excluído; histórico de auditoria preservado.");
         billRepository.delete(bill);
     }
 
@@ -113,13 +191,18 @@ public class BillService {
         if (installment.getStatus() == InstallmentStatus.PAID) {
             return InstallmentResponse.from(installment);
         }
-        installment.markPaid();
         Bill bill = installment.getBill();
+        String previous = snapshot(bill);
+        installment.markPaid();
         if (bill.getRecurrence() != RecurrenceType.NONE && bill.getTotalInstallments() == null) {
             Installment next = new Installment(bill, installment.getNumber() + 1,
                 bill.getRecurrence().nextDate(installment.getDueDate()), bill.getAmount());
             bill.getInstallments().add(next);
         }
+        User actor = userService.getEntity(ownerId);
+        auditService.record(AuditEntityType.BILL, bill.getId(), AuditAction.PAID, actor,
+            "Pagamento da parcela #" + installment.getNumber() + " da conta " + bill.getName() + " registrado.",
+            previous, snapshot(bill));
         return InstallmentResponse.from(installment);
     }
 
@@ -159,6 +242,16 @@ public class BillService {
         return bill;
     }
 
+    private Bill findPendingTransfer(UUID recipientId, UUID billId) {
+        Bill bill = billRepository.findWithDetailsById(billId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Conta não encontrada."));
+        if (!bill.hasPendingTransfer() || bill.getTransferRecipient() == null
+            || !bill.getTransferRecipient().getId().equals(recipientId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Solicitação de transferência não encontrada.");
+        }
+        return bill;
+    }
+
     private void generateInitialInstallments(Bill bill) {
         int generated = bill.getTotalInstallments() == null ? 1 : bill.getTotalInstallments();
         for (int number = 1; number <= generated; number++) {
@@ -177,12 +270,13 @@ public class BillService {
         }
     }
 
-    private void synchronizePendingInstallments(Bill bill) {
+    private void synchronizeInstallments(Bill bill) {
         Map<Integer, Installment> paid = bill.getInstallments().stream()
             .filter(item -> item.getStatus() == InstallmentStatus.PAID)
             .collect(Collectors.toMap(Installment::getNumber, Function.identity()));
         List<Installment> pending = bill.getInstallments().stream()
             .filter(item -> item.getStatus() == InstallmentStatus.PENDING).toList();
+        paid.values().forEach(item -> item.updateFinancialDetails(dueDateFor(bill, item.getNumber()), bill.getAmount()));
 
         if (bill.getTotalInstallments() == null) {
             int nextNumber = paid.keySet().stream().max(Integer::compareTo).orElse(0) + 1;
@@ -193,7 +287,7 @@ public class BillService {
             if (next == null) {
                 bill.getInstallments().add(new Installment(bill, nextNumber, dueDateFor(bill, nextNumber), bill.getAmount()));
             } else {
-                next.updatePending(dueDateFor(bill, nextNumber), bill.getAmount());
+                next.updateFinancialDetails(dueDateFor(bill, nextNumber), bill.getAmount());
             }
             return;
         }
@@ -209,7 +303,7 @@ public class BillService {
             if (item == null) {
                 bill.getInstallments().add(new Installment(bill, number, dueDateFor(bill, number), bill.getAmount()));
             } else {
-                item.updatePending(dueDateFor(bill, number), bill.getAmount());
+                item.updateFinancialDetails(dueDateFor(bill, number), bill.getAmount());
             }
         }
     }
@@ -218,6 +312,20 @@ public class BillService {
         LocalDate dueDate = bill.getFirstDueDate();
         for (int index = 1; index < number; index++) dueDate = bill.getRecurrence().nextDate(dueDate);
         return dueDate;
+    }
+
+    private String snapshot(Bill bill) {
+        String installments = bill.getInstallments().stream().sorted(Comparator.comparingInt(Installment::getNumber))
+            .map(item -> "Parcela #" + item.getNumber() + ": valor=" + item.getAmount() + ", vencimento=" + item.getDueDate()
+                + ", status=" + item.getStatus() + ", pagamento=" + (item.getPaidAt() == null ? "não realizado" : item.getPaidAt()))
+            .collect(Collectors.joining("\n"));
+        return "Conta: " + bill.getName() + "\nCategoria: " + bill.getCategory() + "\nValor da parcela: " + bill.getAmount()
+            + "\nPrimeiro vencimento: " + bill.getFirstDueDate() + "\nRecorrência: " + bill.getRecurrence()
+            + "\nTotal de parcelas: " + (bill.getTotalInstallments() == null ? "contínuas" : bill.getTotalInstallments())
+            + "\nProprietário: " + bill.getOwner().getName()
+            + (bill.getTransferRecipient() == null ? "" : "\nDestinatário da transferência: "
+                + bill.getTransferRecipient().getName() + "\nStatus da transferência: " + bill.getTransferStatus())
+            + (installments.isBlank() ? "" : "\n" + installments);
     }
 
     private String validatePortal(String value) {

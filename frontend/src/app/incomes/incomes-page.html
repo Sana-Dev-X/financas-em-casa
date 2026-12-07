@@ -2,9 +2,11 @@
   <div><p class="eyebrow">ENTRADAS</p><h1>Receitas e salário</h1><p>Registre entradas pontuais ou mensais para acompanhar seu saldo.</p></div>
   <button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova receita' }}</button>
 </section>
+@if (notice()) { <div class="notice">{{ notice() }}</div> }
 @if (error()) { <div class="alert">{{ error() }}</div> }
 @if (showForm()) {
   <section class="panel form-panel"><div class="panel-heading"><div><h2>{{ editingId() ? 'Editar receita' : 'Nova receita' }}</h2><p>A data define o dia mensal. Se necessário, o último dia válido do mês será usado.</p></div></div>
+    @if (editingReceived()) { <p class="received-warning">Esta receita já foi recebida. A confirmação e a data de recebimento serão preservadas, e a alteração ficará no histórico.</p> }
     <form class="income-form" [formGroup]="form" (ngSubmit)="submit()">
       <label class="span-2">Descrição<input formControlName="description" placeholder="Ex.: Salário, freelas, reembolso..."></label>
       <label>Tipo<select formControlName="type"><option value="SALARY">Salário</option><option value="OTHER">Outra entrada</option></select></label>
@@ -22,13 +24,28 @@
   <article class="summary-card compact"><p>Receitas previstas neste mês</p><strong>{{ expectedTotal() | currency:'BRL' }}</strong><small>Entradas do mês atual ainda não recebidas</small></article>
   <article class="summary-card compact"><p>Histórico recebido</p><strong class="positive">{{ receivedTotal() | currency:'BRL' }}</strong><small>Todas as entradas confirmadas</small></article>
 </div>
+<section class="panel period-panel">
+  <div class="period-fields"><label>Data prevista de<input type="date" [value]="periodFrom()" (input)="periodFrom.set($any($event.target).value)"></label><label>Até<input type="date" [value]="periodTo()" (input)="periodTo.set($any($event.target).value)"></label><button class="secondary-button" (click)="clearPeriod()" [disabled]="!hasPeriodFilter()">Limpar período</button><span>{{ filteredIncomes().length }} de {{ incomes().length }} receitas</span></div>
+  @if (periodError()) { <p class="period-error">A data inicial deve ser anterior ou igual à data final.</p> }
+</section>
 <section class="panel">
-  <div class="panel-heading"><div><h2>Suas receitas</h2><p>Edite um mês isolado ou toda a série. Recebimentos ficam protegidos.</p></div></div>
-  @if (loading()) { <div class="loading-line skeleton"></div> } @else if (incomes().length) {
-    <div class="table-wrap"><table><thead><tr><th>DESCRIÇÃO</th><th>TIPO</th><th>DATA PREVISTA</th><th>RECORRÊNCIA</th><th>VALOR</th><th>STATUS</th><th></th></tr></thead><tbody>
-      @for (income of incomes(); track income.id) {
-        <tr><td><strong>{{ income.description }}</strong></td><td>{{ income.type === 'SALARY' ? 'Salário' : 'Outra entrada' }}</td><td>{{ income.receiptDate | date:'dd/MM/yyyy' }}</td><td>{{ income.recurrence === 'MONTHLY' ? 'Mensal' : 'Única' }}</td><td class="amount">{{ income.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="income.received">{{ income.received ? 'Recebida' : 'Prevista' }}</span>@if (income.receivedAt) {<small class="received-date"> em {{ income.receivedAt | date:'dd/MM/yyyy' }}</small>}</td><td><div class="row-actions">@if (!income.received) {<button class="small-button" [disabled]="busyId() === income.id" (click)="receive(income)">Marcar recebida</button><button class="small-button" (click)="edit(income)">Editar</button><button class="danger-link" (click)="delete(income)">Excluir</button>} @else {<span class="history-label">Histórico</span>}</div></td></tr>
+  <div class="panel-heading"><div><h2>Suas receitas</h2><p>Edite ou exclua previsões e recebimentos. Todas as operações ficam registradas no histórico.</p></div></div>
+  @if (loading()) { <div class="loading-line skeleton"></div> } @else if (filteredIncomes().length) {
+    <div class="table-wrap"><table><thead><tr>
+      <th [attr.aria-sort]="ariaSort('description')"><button class="sort-button" (click)="sortBy('description')">DESCRIÇÃO <span>{{ sortIcon('description') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('type')"><button class="sort-button" (click)="sortBy('type')">TIPO <span>{{ sortIcon('type') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('receiptDate')"><button class="sort-button" (click)="sortBy('receiptDate')">DATA PREVISTA <span>{{ sortIcon('receiptDate') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('recurrence')"><button class="sort-button" (click)="sortBy('recurrence')">RECORRÊNCIA <span>{{ sortIcon('recurrence') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('amount')"><button class="sort-button" (click)="sortBy('amount')">VALOR <span>{{ sortIcon('amount') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('status')"><button class="sort-button" (click)="sortBy('status')">STATUS <span>{{ sortIcon('status') }}</span></button></th><th></th>
+    </tr></thead><tbody>
+      @for (income of filteredIncomes(); track income.id) {
+        <tr><td><strong>{{ income.description }}</strong></td><td>{{ income.type === 'SALARY' ? 'Salário' : 'Outra entrada' }}</td><td>{{ income.receiptDate | date:'dd/MM/yyyy' }}</td><td>{{ income.recurrence === 'MONTHLY' ? 'Mensal' : 'Única' }}</td><td class="amount">{{ income.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="income.received">{{ income.received ? 'Recebida' : 'Prevista' }}</span>@if (income.receivedAt) {<small class="received-date"> em {{ income.receivedAt | date:'dd/MM/yyyy' }}</small>}</td><td><div class="row-actions">@if (!income.received) {<button class="small-button" [disabled]="busyId() === income.id" (click)="receive(income)">Marcar recebida</button>}<button class="small-button" (click)="edit(income)">Editar</button><button class="small-button" (click)="openHistory(income)">Histórico</button><button class="danger-link" (click)="delete(income)">Excluir</button></div></td></tr>
       }
     </tbody></table></div>
-  } @else { <div class="empty-state"><span>＋</span><h3>Nenhuma receita cadastrada</h3><p>Adicione seu salário ou outra entrada para calcular o saldo de caixa.</p><button class="primary-button" (click)="openCreate()">Cadastrar receita</button></div> }
+  } @else if (incomes().length) { <div class="empty-state"><span>⌕</span><h3>Nenhuma receita no período</h3><p>Ajuste ou limpe as datas para ampliar a consulta.</p><button class="secondary-button" (click)="clearPeriod()">Limpar período</button></div> }
+  @else { <div class="empty-state"><span>＋</span><h3>Nenhuma receita cadastrada</h3><p>Adicione seu salário ou outra entrada para calcular o saldo de caixa.</p><button class="primary-button" (click)="openCreate()">Cadastrar receita</button></div> }
 </section>
+@if (historyIncome(); as income) {
+  <app-audit-trail [title]="'Histórico · ' + income.description" [logs]="auditLogs()" [loading]="historyLoading()" [error]="historyError()" (closed)="closeHistory()" />
+}

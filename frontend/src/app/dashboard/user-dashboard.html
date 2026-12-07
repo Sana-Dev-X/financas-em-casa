@@ -16,8 +16,14 @@
   <article class="panel">
     <div class="panel-heading"><div><h2>Próximos vencimentos</h2><p>As próximas contas que precisam da sua atenção.</p></div><a routerLink="/contas">Ver todas <span>→</span></a></div>
     @if (dashboard.upcomingInstallments.length) {
-      <div class="table-wrap"><table><thead><tr><th>CONTA</th><th>PARCELA</th><th>VENCIMENTO</th><th>VALOR</th><th>STATUS</th><th></th></tr></thead><tbody>
-        @for (item of dashboard.upcomingInstallments; track item.id) {
+      <div class="table-wrap"><table><thead><tr>
+        <th [attr.aria-sort]="ariaSort('billName')"><button class="sort-button" (click)="sortBy('billName')">CONTA <span>{{ sortIcon('billName') }}</span></button></th>
+        <th [attr.aria-sort]="ariaSort('number')"><button class="sort-button" (click)="sortBy('number')">PARCELA <span>{{ sortIcon('number') }}</span></button></th>
+        <th [attr.aria-sort]="ariaSort('dueDate')"><button class="sort-button" (click)="sortBy('dueDate')">VENCIMENTO <span>{{ sortIcon('dueDate') }}</span></button></th>
+        <th [attr.aria-sort]="ariaSort('amount')"><button class="sort-button" (click)="sortBy('amount')">VALOR <span>{{ sortIcon('amount') }}</span></button></th>
+        <th [attr.aria-sort]="ariaSort('status')"><button class="sort-button" (click)="sortBy('status')">STATUS <span>{{ sortIcon('status') }}</span></button></th><th></th>
+      </tr></thead><tbody>
+        @for (item of sortedUpcoming(); track item.id) {
           <tr><td><div class="bill-cell"><span class="bill-icon">⌂</span><strong>{{ item.billName }}</strong></div></td><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.late]="isOverdue(item)">{{ isOverdue(item) ? 'Em atraso' : 'Pendente' }}</span></td><td><button class="small-button" [disabled]="payingId() === item.id" (click)="pay(item)">{{ payingId() === item.id ? 'Salvando...' : 'Marcar pago' }}</button></td></tr>
         }
       </tbody></table></div>

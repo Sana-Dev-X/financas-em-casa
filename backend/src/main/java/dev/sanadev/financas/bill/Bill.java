@@ -69,6 +69,21 @@ public class Bill {
 
     private Instant respondedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transfer_recipient_id")
+    private User transferRecipient;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transfer_requested_by_id")
+    private User transferRequestedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private TransferStatus transferStatus;
+
+    private Instant transferRequestedAt;
+    private Instant transferRespondedAt;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -123,8 +138,28 @@ public class Bill {
         this.respondedAt = Instant.now();
     }
 
+    public void requestTransfer(User recipient) {
+        this.transferRecipient = recipient;
+        this.transferRequestedBy = this.owner;
+        this.transferStatus = TransferStatus.PENDING_APPROVAL;
+        this.transferRequestedAt = Instant.now();
+        this.transferRespondedAt = null;
+    }
+
+    public void approveTransfer() {
+        this.owner = this.transferRecipient;
+        this.transferStatus = TransferStatus.APPROVED;
+        this.transferRespondedAt = Instant.now();
+    }
+
+    public void rejectTransfer() {
+        this.transferStatus = TransferStatus.REJECTED;
+        this.transferRespondedAt = Instant.now();
+    }
+
     public boolean isApproved() { return getApprovalStatus() == ApprovalStatus.APPROVED; }
     public boolean isShared() { return !getCreatedBy().getId().equals(owner.getId()); }
+    public boolean hasPendingTransfer() { return transferStatus == TransferStatus.PENDING_APPROVAL; }
     public UUID getId() { return id; }
     public User getOwner() { return owner; }
     public User getCreatedBy() { return createdBy == null ? owner : createdBy; }
@@ -138,6 +173,11 @@ public class Bill {
     public Integer getTotalInstallments() { return totalInstallments; }
     public ApprovalStatus getApprovalStatus() { return approvalStatus == null ? ApprovalStatus.APPROVED : approvalStatus; }
     public Instant getRespondedAt() { return respondedAt; }
+    public User getTransferRecipient() { return transferRecipient; }
+    public User getTransferRequestedBy() { return transferRequestedBy; }
+    public TransferStatus getTransferStatus() { return transferStatus; }
+    public Instant getTransferRequestedAt() { return transferRequestedAt; }
+    public Instant getTransferRespondedAt() { return transferRespondedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public List<Installment> getInstallments() { return installments; }
 }

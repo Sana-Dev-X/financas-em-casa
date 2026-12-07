@@ -1,9 +1,11 @@
 package dev.sanadev.financas.income;
 
+import dev.sanadev.financas.audit.AuditAction;
+import dev.sanadev.financas.audit.AuditEntityType;
+import dev.sanadev.financas.audit.AuditService;
 import dev.sanadev.financas.common.ApiException;
 import dev.sanadev.financas.user.User;
 import dev.sanadev.financas.user.UserService;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.HashSet;
 import java.util.List;
@@ -18,11 +20,14 @@ public class IncomeService {
     private final IncomeRepository incomeRepository;
     private final IncomeSeriesRepository seriesRepository;
     private final UserService userService;
+    private final AuditService auditService;
 
-    public IncomeService(IncomeRepository incomeRepository, IncomeSeriesRepository seriesRepository, UserService userService) {
+    public IncomeService(IncomeRepository incomeRepository, IncomeSeriesRepository seriesRepository, UserService userService,
+                         AuditService auditService) {
         this.incomeRepository = incomeRepository;
         this.seriesRepository = seriesRepository;
         this.userService = userService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -57,7 +62,8 @@ public class IncomeService {
 
     @Transactional
     public IncomeResponse update(UUID ownerId, UUID incomeId, UpdateIncomeRequest request) {
-        Income income = findPendingOwned(ownerId, incomeId);
+        Income income = findOwned(ownerId, incomeId);
+        User actor = userService.getEntity(ownerId);
         if (request.recurrence() != income.getRecurrence()) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                 "A recorrência não pode ser alterada em uma receita existente; cadastre uma nova entrada.");
@@ -69,12 +75,20 @@ public class IncomeService {
             List<Income> occurrences = incomeRepository.findBySeriesIdOrderByReceiptDateAsc(series.getId());
             for (Income occurrence : occurrences) {
                 if (occurrence.isReceived() || occurrence.isExcluded()) continue;
-                LocalDate date = series.dateFor(YearMonth.from(occurrence.getReceiptDate()));
+                String previous = snapshot(occurrence);
+                java.time.LocalDate date = series.dateFor(YearMonth.from(occurrence.getReceiptDate()));
                 occurrence.update(series.getDescription(), series.getType(), series.getAmount(), date, IncomeRecurrence.MONTHLY);
+                auditService.record(AuditEntityType.INCOME, occurrence.getId(), AuditAction.UPDATED, actor,
+                    "Ocorrência atualizada pela edição da série mensal.", previous, snapshot(occurrence));
             }
             return IncomeResponse.from(income);
         }
+        String previous = snapshot(income);
         income.update(request.description().trim(), request.type(), request.amount(), request.receiptDate(), request.recurrence());
+        String summary = income.isReceived()
+            ? "Receita recebida atualizada; a confirmação e a data de recebimento foram preservadas."
+            : "Dados da receita prevista atualizados.";
+        auditService.record(AuditEntityType.INCOME, incomeId, AuditAction.UPDATED, actor, summary, previous, snapshot(income));
         return IncomeResponse.from(income);
     }
 
@@ -82,6 +96,7 @@ public class IncomeService {
     public IncomeResponse receive(UUID ownerId, UUID incomeId) {
         Income income = findOwned(ownerId, incomeId);
         if (income.isReceived()) return IncomeResponse.from(income);
+        String previous = snapshot(income);
         income.markReceived();
         if (income.getSeries() != null) {
             ensureSeriesOccurrences(income.getSeries(), YearMonth.from(income.getReceiptDate()).plusMonths(1));
@@ -90,12 +105,22 @@ public class IncomeService {
                 income.getReceiptDate().plusMonths(1), income.getRecurrence());
             incomeRepository.save(next);
         }
+        User actor = userService.getEntity(ownerId);
+        auditService.record(AuditEntityType.INCOME, incomeId, AuditAction.RECEIVED, actor,
+            "Recebimento da receita " + income.getDescription() + " registrado.", previous, snapshot(income));
         return IncomeResponse.from(income);
     }
 
     @Transactional
     public void delete(UUID ownerId, UUID incomeId) {
-        Income income = findPendingOwned(ownerId, incomeId);
+        Income income = findOwned(ownerId, incomeId);
+        User actor = userService.getEntity(ownerId);
+        String previous = snapshot(income);
+        String current = income.getSeries() != null
+            ? "Ocorrência mensal excluída logicamente; histórico de auditoria preservado."
+            : "Receita excluída; histórico de auditoria preservado.";
+        String summary = income.isReceived() ? "Receita recebida excluída." : "Receita prevista excluída.";
+        auditService.record(AuditEntityType.INCOME, incomeId, AuditAction.DELETED, actor, summary, previous, current);
         if (income.getSeries() != null) {
             income.exclude();
         } else {
@@ -124,11 +149,9 @@ public class IncomeService {
         return income;
     }
 
-    private Income findPendingOwned(UUID ownerId, UUID incomeId) {
-        Income income = findOwned(ownerId, incomeId);
-        if (income.isReceived()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Uma receita já recebida faz parte do histórico e não pode ser alterada.");
-        }
-        return income;
+    private String snapshot(Income income) {
+        return "Receita: " + income.getDescription() + "\nTipo: " + income.getType() + "\nValor: " + income.getAmount()
+            + "\nData prevista: " + income.getReceiptDate() + "\nRecorrência: " + income.getRecurrence()
+            + "\nRecebimento: " + (income.getReceivedAt() == null ? "não realizado" : income.getReceivedAt());
     }
 }
