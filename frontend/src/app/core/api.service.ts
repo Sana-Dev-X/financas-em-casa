@@ -3,7 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  AdminDashboard, Bill, CreateBill, Dashboard, Income, IncomeInput, Installment, MonthlyReport, UpdateBill, UpdateIncome,
+  AdminDashboard, AuditLog, Bill, CreateBill, Dashboard, Income, IncomeInput, Installment, MonthlyReport, UpdateBill,
+  UpdateIncome,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -31,6 +32,18 @@ export class ApiService {
     return this.http.delete<void>(`${this.url}/bills/${id}`);
   }
 
+  transferBill(id: string, targetUserEmail: string): Observable<Bill> {
+    return this.http.post<Bill>(`${this.url}/bills/${id}/transfer`, { targetUserEmail });
+  }
+
+  approveTransfer(id: string): Observable<Bill> {
+    return this.http.patch<Bill>(`${this.url}/bills/${id}/transfer/approve`, {});
+  }
+
+  rejectTransfer(id: string): Observable<Bill> {
+    return this.http.patch<Bill>(`${this.url}/bills/${id}/transfer/reject`, {});
+  }
+
   pay(id: string): Observable<Installment> {
     return this.http.patch<Installment>(`${this.url}/installments/${id}/pay`, {});
   }
@@ -49,6 +62,10 @@ export class ApiService {
 
   rejectBill(id: string): Observable<Bill> {
     return this.http.patch<Bill>(`${this.url}/bills/${id}/reject`, {});
+  }
+
+  auditTrail(entityType: 'BILL' | 'INCOME', entityId: string): Observable<AuditLog[]> {
+    return this.http.get<AuditLog[]>(`${this.url}/audit/${entityType}/${entityId}`);
   }
 
   incomes(): Observable<Income[]> {

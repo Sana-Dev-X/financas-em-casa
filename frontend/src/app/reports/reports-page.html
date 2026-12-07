@@ -31,8 +31,16 @@
   </section>
   <section class="panel">
     <div class="panel-heading"><div><h2>Detalhamento mensal</h2><p>Previsão por datas planejadas; realizado por recebimento e pagamento.</p></div></div>
-    <div class="table-wrap"><table><thead><tr><th>MÊS</th><th>CONTAS PREVISTAS</th><th>GASTO PAGO</th><th>RECEITAS PREVISTAS</th><th>RECEITAS RECEBIDAS</th><th>SALDO PREVISTO</th><th>SALDO REALIZADO</th></tr></thead><tbody>
-      @for (item of data(); track item.month) {
+    <div class="table-wrap"><table><thead><tr>
+      <th [attr.aria-sort]="ariaSort('month')"><button class="sort-button" (click)="sortBy('month')">MÊS <span>{{ sortIcon('month') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('expectedBills')"><button class="sort-button" (click)="sortBy('expectedBills')">CONTAS PREVISTAS <span>{{ sortIcon('expectedBills') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('paidExpenses')"><button class="sort-button" (click)="sortBy('paidExpenses')">GASTO PAGO <span>{{ sortIcon('paidExpenses') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('expectedIncomes')"><button class="sort-button" (click)="sortBy('expectedIncomes')">RECEITAS PREVISTAS <span>{{ sortIcon('expectedIncomes') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('receivedIncomes')"><button class="sort-button" (click)="sortBy('receivedIncomes')">RECEITAS RECEBIDAS <span>{{ sortIcon('receivedIncomes') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('projectedBalance')"><button class="sort-button" (click)="sortBy('projectedBalance')">SALDO PREVISTO <span>{{ sortIcon('projectedBalance') }}</span></button></th>
+      <th [attr.aria-sort]="ariaSort('actualBalance')"><button class="sort-button" (click)="sortBy('actualBalance')">SALDO REALIZADO <span>{{ sortIcon('actualBalance') }}</span></button></th>
+    </tr></thead><tbody>
+      @for (item of sortedData(); track item.month) {
         <tr><td><strong>{{ formatMonth(item.month) }}</strong></td><td class="amount">{{ item.expectedBills | currency:'BRL' }}</td><td class="amount">{{ item.paidExpenses | currency:'BRL' }}</td><td>{{ item.expectedIncomes | currency:'BRL' }}</td><td>{{ item.receivedIncomes | currency:'BRL' }}</td><td class="amount" [class.negative]="item.projectedBalance < 0">{{ item.projectedBalance | currency:'BRL' }}</td><td class="amount" [class.negative]="item.actualBalance < 0">{{ item.actualBalance | currency:'BRL' }}</td></tr>
       }
     </tbody></table></div>

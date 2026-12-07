@@ -20,7 +20,7 @@
   <button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova conta' }}</button>
 </section>
 @if (notice()) { <div class="notice">{{ notice() }}</div> }
-@if (error() && !showEditModal()) { <div class="alert">{{ error() }}</div> }
+@if (error() && !showEditModal() && !transferTarget()) { <div class="alert">{{ error() }}</div> }
 @if (showForm()) {
   <section class="panel form-panel"><div class="panel-heading"><div><h2>Nova conta</h2><p>O valor informado será aplicado a cada parcela.</p></div></div><ng-container [ngTemplateOutlet]="billFormFields" /></section>
 }
@@ -54,7 +54,8 @@
         </button>
         @if (expandedId() === bill.id) {
           <div class="installments">
-            <div class="installments-heading"><p>{{ bill.description || 'Acompanhe os pagamentos desta conta.' }}</p><div class="bill-actions"><button class="small-button" (click)="edit(bill)">Editar</button><button class="danger-link" (click)="delete(bill)">Excluir conta</button></div></div>
+            <div class="installments-heading"><p>{{ bill.description || 'Acompanhe os pagamentos desta conta.' }}</p><div class="bill-actions"><button class="small-button" (click)="edit(bill)">Editar</button><button class="small-button" (click)="openHistory(bill)">Histórico</button><button class="small-button" [disabled]="bill.transferStatus === 'PENDING_APPROVAL'" (click)="openTransfer(bill)">Transferir</button><button class="danger-link" (click)="delete(bill)">Excluir conta</button></div></div>
+            @if (bill.transferStatus === 'PENDING_APPROVAL') { <p class="transfer-note">Transferência para {{ bill.transferRecipientName }} aguardando aprovação. A conta continua com você até a resposta.</p> }
             @if (bill.portalLink) { <a class="portal-link" [href]="bill.portalLink" target="_blank" rel="noopener noreferrer">Abrir portal de pagamento <span>↗</span></a> }
             <div class="table-wrap"><table><thead><tr><th [attr.aria-sort]="ariaSort('number')"><button class="sort-button" (click)="sortBy('number')">PARCELA <span>{{ sortIcon('number') }}</span></button></th><th [attr.aria-sort]="ariaSort('dueDate')"><button class="sort-button" (click)="sortBy('dueDate')">VENCIMENTO <span>{{ sortIcon('dueDate') }}</span></button></th><th [attr.aria-sort]="ariaSort('amount')"><button class="sort-button" (click)="sortBy('amount')">VALOR <span>{{ sortIcon('amount') }}</span></button></th><th [attr.aria-sort]="ariaSort('status')"><button class="sort-button" (click)="sortBy('status')">STATUS <span>{{ sortIcon('status') }}</span></button></th><th></th></tr></thead><tbody>
               @for (item of visibleInstallments(bill); track item.id) {<tr><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item.dueDate, item.status)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="item.status === 'PAID'" [class.late]="isOverdue(item.dueDate, item.status)">{{ item.status === 'PAID' ? 'Paga' : isOverdue(item.dueDate, item.status) ? 'Em atraso' : 'Pendente' }}</span></td><td>@if (item.status === 'PENDING') {<button class="small-button" (click)="pay(item.id)" [disabled]="payingId() === item.id">Marcar pago</button>}</td></tr>} @empty {<tr><td colspan="5" class="empty-row">Nenhuma parcela corresponde aos filtros.</td></tr>}
@@ -69,9 +70,26 @@
 @if (showEditModal()) {
   <div class="modal-backdrop" (click)="closeEdit()">
     <section class="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-bill-title" tabindex="-1" (click)="$event.stopPropagation()">
-      <div class="modal-heading"><div><h2 id="edit-bill-title">Editar conta</h2><p>Somente parcelas pendentes serão recalculadas. As pagas serão preservadas.</p></div><button class="modal-close" aria-label="Fechar edição" (click)="closeEdit()">×</button></div>
+      <div class="modal-heading"><div><h2 id="edit-bill-title">Editar conta</h2><p>Parcelas pagas podem ter valores e vencimentos corrigidos. O status e a data do pagamento são preservados, e a alteração fica no histórico.</p></div><button class="modal-close" aria-label="Fechar edição" (click)="closeEdit()">×</button></div>
       @if (error()) { <div class="alert">{{ error() }}</div> }
       <ng-container [ngTemplateOutlet]="billFormFields" />
     </section>
   </div>
+}
+
+@if (transferTarget(); as bill) {
+  <div class="modal-backdrop" (click)="closeTransfer()">
+    <section class="transfer-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title" tabindex="-1" (click)="$event.stopPropagation()">
+      <div class="modal-heading"><div><h2 id="transfer-title">Transferir “{{ bill.name }}”</h2><p>O destinatário precisará aprovar. Até lá, a conta e os pagamentos continuam com você.</p></div><button class="modal-close" aria-label="Fechar transferência" (click)="closeTransfer()">×</button></div>
+      @if (error()) { <div class="alert">{{ error() }}</div> }
+      <form class="transfer-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer()">
+        <label>E-mail do novo responsável<input type="email" formControlName="targetUserEmail" placeholder="email@exemplo.com" autocomplete="off"><small>O usuário já precisa estar cadastrado no Finanças em Casa.</small>@if (transferForm.controls.targetUserEmail.touched && transferForm.controls.targetUserEmail.invalid) {<small class="field-error">Informe um e-mail válido.</small>}</label>
+        <div class="form-actions"><button type="button" class="secondary-button" (click)="closeTransfer()">Cancelar</button><button class="primary-button" type="submit" [disabled]="transferring()">{{ transferring() ? 'Enviando...' : 'Solicitar transferência' }}</button></div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (historyBill(); as bill) {
+  <app-audit-trail [title]="'Histórico · ' + bill.name" [logs]="auditLogs()" [loading]="historyLoading()" [error]="historyError()" (closed)="closeHistory()" />
 }

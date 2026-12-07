@@ -1,0 +1,24 @@
+<div class="modal-backdrop" (click)="closed.emit()">
+  <section class="audit-modal" role="dialog" aria-modal="true" aria-labelledby="audit-title" tabindex="-1" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div><h2 id="audit-title">{{ title() }}</h2><p>Quem alterou, quando alterou e quais valores foram registrados.</p></div>
+      <button class="modal-close" aria-label="Fechar histórico" (click)="closed.emit()">×</button>
+    </div>
+    @if (loading()) { <div class="audit-loading skeleton"></div> }
+    @else if (error()) { <div class="alert">{{ error() }}</div> }
+    @else if (!logs().length) { <div class="audit-empty"><strong>Nenhum evento registrado</strong><p>As próximas alterações aparecerão aqui.</p></div> }
+    @else {
+      <div class="audit-list">
+        @for (log of logs(); track log.id) {
+          <article class="audit-item">
+            <div class="audit-item-heading"><span class="status">{{ actionLabel(log.action) }}</span><time>{{ log.occurredAt | date:'dd/MM/yyyy HH:mm:ss' }}</time></div>
+            <strong>{{ log.summary }}</strong><small>Por {{ log.actorName }}</small>
+            @if (log.previousValues || log.currentValues) {
+              <details><summary>Comparar valores</summary><div class="audit-values"><div><h3>Antes</h3><pre>{{ log.previousValues || '—' }}</pre></div><div><h3>Depois</h3><pre>{{ log.currentValues || '—' }}</pre></div></div></details>
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+</div>

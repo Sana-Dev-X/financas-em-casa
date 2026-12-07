@@ -18,3 +18,11 @@
 .portal-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 15px; color: var(--primary); font-size: 11px; font-weight: 700; text-decoration: none; }.portal-link:hover { text-decoration: underline; }
 @media (max-width: 900px) { .bill-summary { grid-template-columns: 40px 1fr 1fr 20px; }.bill-meta:nth-of-type(4), .bill-meta:nth-of-type(5) { display: none; }.bill-form { grid-template-columns: 1fr 1fr; }.span-3 { grid-column: span 2; } }
 @media (max-width: 580px) { .bill-form { grid-template-columns: 1fr; padding: 0 17px 20px; }.span-2, .span-3 { grid-column: span 1; }.bill-summary { grid-template-columns: 38px 1fr auto; padding: 16px; }.bill-meta { display: none; }.bill-summary .chevron { display: block; }.installments { padding: 0 12px 12px; }.installments-heading { align-items: flex-start; flex-direction: column; gap: 0; }.bill-actions { margin-bottom: 12px; } }
+
+.transfer-note { margin: 0 0 15px; padding: 10px 12px; border-radius: 8px; color: var(--primary); background: var(--active); font-size: 10px; line-height: 1.5; }
+.transfer-modal { width: min(520px, 100%); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 24px 70px rgba(0, 0, 0, .25); }
+.transfer-modal > .alert { margin: 0 24px 18px; }.transfer-form { display: grid; gap: 20px; padding: 0 24px 24px; }.transfer-form label { display: grid; gap: 7px; color: var(--text); font-size: 12px; font-weight: 650; }
+.transfer-form input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 9px; outline: none; color: var(--text); background: var(--background); font: inherit; }.transfer-form label small { color: var(--muted); font-size: 10px; font-weight: 400; }
+@media (max-width: 580px) { .bill-actions { flex-wrap: wrap; gap: 8px; }.transfer-form { padding: 0 17px 20px; } }
+
+.transfer-form .field-error { color: var(--danger); }

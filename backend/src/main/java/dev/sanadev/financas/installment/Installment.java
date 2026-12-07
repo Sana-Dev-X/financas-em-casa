@@ -54,8 +54,7 @@ public class Installment {
         this.amount = amount;
     }
 
-    public void updatePending(LocalDate dueDate, BigDecimal amount) {
-        if (status == InstallmentStatus.PAID) throw new IllegalStateException("Parcelas pagas não podem ser alteradas.");
+    public void updateFinancialDetails(LocalDate dueDate, BigDecimal amount) {
         this.dueDate = dueDate;
         this.amount = amount;
     }

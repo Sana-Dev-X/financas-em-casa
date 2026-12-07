@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { categoryLabel, recurrenceLabel } from '../core/labels';
-import { ApprovalStatus, Bill } from '../core/models';
+import { ApprovalStatus, Bill, TransferStatus } from '../core/models';
 
 @Component({
   selector: 'app-approvals-page',
@@ -36,21 +36,29 @@ export class ApprovalsPage implements OnInit {
     });
   }
 
+  isTransfer(bill: Bill): boolean { return bill.transferStatus === 'PENDING_APPROVAL'; }
+
   approve(bill: Bill): void { this.respond(bill, true); }
 
   reject(bill: Bill): void {
-    if (!confirm(`Rejeitar a conta “${bill.name}”?`)) return;
+    const message = this.isTransfer(bill)
+      ? `Rejeitar a transferência da conta “${bill.name}”? Ela permanecerá com ${bill.ownerName}.`
+      : `Rejeitar a conta “${bill.name}”?`;
+    if (!confirm(message)) return;
     this.respond(bill, false);
   }
 
-  statusLabel(status: ApprovalStatus): string {
+  statusLabel(status: ApprovalStatus | TransferStatus | null): string {
     return status === 'APPROVED' ? 'Aprovada' : status === 'REJECTED' ? 'Rejeitada' : 'Aguardando aprovação';
   }
 
   private respond(bill: Bill, approved: boolean): void {
     this.busyId.set(bill.id);
     this.error.set('');
-    const request = approved ? this.api.approveBill(bill.id) : this.api.rejectBill(bill.id);
+    const transfer = this.isTransfer(bill);
+    const request = transfer
+      ? approved ? this.api.approveTransfer(bill.id) : this.api.rejectTransfer(bill.id)
+      : approved ? this.api.approveBill(bill.id) : this.api.rejectBill(bill.id);
     request.subscribe({
       next: () => { this.busyId.set(''); this.load(); },
       error: error => {

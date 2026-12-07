@@ -68,6 +68,22 @@ public class BillController {
         return billService.reject(CurrentUser.id(authentication), billId);
     }
 
+    @PostMapping("/bills/{billId}/transfer")
+    public BillResponse transfer(Authentication authentication, @PathVariable UUID billId,
+                                 @Valid @RequestBody TransferBillRequest request) {
+        return billService.requestTransfer(CurrentUser.id(authentication), billId, request);
+    }
+
+    @PatchMapping("/bills/{billId}/transfer/approve")
+    public BillResponse approveTransfer(Authentication authentication, @PathVariable UUID billId) {
+        return billService.approveTransfer(CurrentUser.id(authentication), billId);
+    }
+
+    @PatchMapping("/bills/{billId}/transfer/reject")
+    public BillResponse rejectTransfer(Authentication authentication, @PathVariable UUID billId) {
+        return billService.rejectTransfer(CurrentUser.id(authentication), billId);
+    }
+
     @DeleteMapping("/bills/{billId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Authentication authentication, @PathVariable UUID billId) {

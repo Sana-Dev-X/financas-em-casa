@@ -12,11 +12,14 @@ Aplicação full-stack para organização financeira doméstica, construída com
 - Filtros combináveis por nome, descrição, categoria, recorrência, status e intervalo de vencimento.
 - Parcelamento fixo de até 120 parcelas.
 - Recorrência semanal, mensal ou anual, com ou sem limite de parcelas.
-- Baixa de parcelas pagas e lista dos próximos vencimentos.
+- Baixa de parcelas pagas e lista dos próximos vencimentos com ordenação por qualquer coluna.
+- Edição auditada de parcelas pagas, preservando a confirmação e a data do pagamento.
 - Links para portais de pagamento, abertos em nova aba com proteção `noopener noreferrer`.
-- Contas atribuídas a outro usuário mediante aprovação do destinatário.
+- Contas atribuídas ou transferidas a outro usuário mediante aprovação do destinatário.
 - Receitas pontuais ou mensais, incluindo salário e outras entradas, com edição de um mês ou de toda a série.
-- Relatório mensal com contas previstas, gastos pagos e saldos previsto e realizado.
+- Edição e exclusão auditadas de receitas recebidas, filtro por período e ordenação pelos cabeçalhos.
+- Histórico de alterações com autor, data, resumo e comparação dos valores anteriores e posteriores.
+- Relatório mensal com contas previstas, gastos pagos e saldos previsto e realizado, com tabela ordenável.
 - Gráfico de gastos por período, posicionados pela data efetiva do pagamento.
 - Acesso restrito aos próprios dados, validado também no backend.
 
@@ -154,18 +157,23 @@ O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil n
 - A baixa de pagamento é idempotente: pagar novamente a mesma parcela não duplica valores nem recorrências.
 
 ### Edição e histórico
-- Parcelas pagas preservam valor, vencimento e data de pagamento.
-- Alterações financeiras recalculam somente parcelas pendentes.
+- Parcelas pagas podem ter valor e vencimento corrigidos; status e data efetiva de pagamento são preservados.
+- Receitas já recebidas podem ser editadas ou excluídas sem perder a data de recebimento durante a edição.
+- Atualizações, exclusões, pagamentos, recebimentos e transferências geram registros de auditoria com autor, horário e valores anteriores e posteriores.
+- O histórico pode ser consultado nas telas de contas e receitas. Os logs não possuem chave estrangeira para o registro auditado e sobrevivem à exclusão.
 - Não é possível reduzir o total abaixo da maior parcela já paga.
-- Receitas já recebidas também são mantidas como histórico e não podem ser editadas ou excluídas.
+- A edição de uma série de receitas com escopo `SERIES` continua alterando somente ocorrências pendentes.
 
-### Compartilhamento e aprovação
-- Informar `targetUserEmail` cria uma solicitação para o destinatário.
-- Antes da aprovação, a conta não gera parcelas nem entra nos dashboards pessoais ou administrativos.
-- Somente o destinatário pode aprovar ou rejeitar.
-- Depois da aprovação, o destinatário é o proprietário e somente ele registra pagamentos.
-- O criador acompanha o status na lista de solicitações enviadas.
-- Contas criadas antes desse recurso são reconhecidas como aprovadas, sem exigir reset do banco.
+### Compartilhamento, transferência e aprovação
+- Informar `targetUserEmail` no cadastro cria uma solicitação de compartilhamento para o destinatário.
+- Antes da aprovação inicial, a conta não gera parcelas nem entra nos dashboards pessoais ou administrativos.
+- Uma conta já cadastrada pode ser transferida pelo proprietário usando o e-mail de outro usuário cadastrado.
+- A transferência possui estado próprio e não interfere no fluxo de compartilhamento inicial.
+- Enquanto a transferência estiver pendente, o proprietário atual mantém a conta e pode registrar pagamentos.
+- Na aprovação, o destinatário assume a conta, todas as parcelas e o histórico; na rejeição, o proprietário não muda.
+- Somente o destinatário pode aprovar ou rejeitar. Solicitação, aprovação e rejeição são auditadas.
+- O remetente acompanha o status na lista de solicitações enviadas.
+- Contas criadas antes desses recursos são reconhecidas como aprovadas, sem exigir reset do banco.
 
 ### Receitas, totais e saldos
 - Uma série mensal projeta automaticamente os próximos meses, sem depender da confirmação de recebimento.
@@ -195,13 +203,17 @@ O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil n
 | `GET` | `/api/dashboard` | Autenticado |
 | `GET`, `POST` | `/api/bills` | Autenticado |
 | `GET`, `PATCH`, `DELETE` | `/api/bills/{id}` | Proprietário ou criador da solicitação pendente |
-| `GET` | `/api/bills/shared/incoming` | Destinatário |
-| `GET` | `/api/bills/shared/outgoing` | Criador |
-| `PATCH` | `/api/bills/{id}/approve` | Destinatário |
-| `PATCH` | `/api/bills/{id}/reject` | Destinatário |
+| `GET` | `/api/bills/shared/incoming` | Destinatário de compartilhamento ou transferência |
+| `GET` | `/api/bills/shared/outgoing` | Criador ou remetente |
+| `PATCH` | `/api/bills/{id}/approve` | Destinatário do compartilhamento |
+| `PATCH` | `/api/bills/{id}/reject` | Destinatário do compartilhamento |
+| `POST` | `/api/bills/{id}/transfer` | Proprietário atual |
+| `PATCH` | `/api/bills/{id}/transfer/approve` | Destinatário da transferência |
+| `PATCH` | `/api/bills/{id}/transfer/reject` | Destinatário da transferência |
+| `GET` | `/api/audit/{entityType}/{entityId}` | Usuário autorizado; `entityType` é `BILL` ou `INCOME` |
 | `PATCH` | `/api/installments/{id}/pay` | Proprietário após aprovação |
 | `GET`, `POST` | `/api/incomes` | Autenticado |
-| `PATCH`, `DELETE` | `/api/incomes/{id}` | Proprietário; somente entradas previstas |
+| `PATCH`, `DELETE` | `/api/incomes/{id}` | Proprietário; entradas previstas ou recebidas |
 | `PATCH` | `/api/incomes/{id}/receive` | Proprietário |
 | `GET` | `/api/reports/monthly?from=yyyy-MM&to=yyyy-MM` | Autenticado |
 | `GET` | `/api/admin/dashboard` | Administrador |
@@ -264,7 +276,7 @@ cd frontend && npm test -- --watch=false
 cd frontend && npm run build
 ```
 
-Os testes de integração do backend usam H2 e cobrem autenticação, perfis, recorrência fixa e contínua, edição com preservação de pagamentos, validação de URLs, aprovação e autorização, projeção e edição de séries de receitas, pendente do mês, totais administrativos e separação entre previsão e realizado. Os testes do frontend cobrem os filtros combináveis, a ordenação das parcelas e a abertura da edição em modal.
+Os testes de integração do backend usam H2 e cobrem autenticação, perfis, recorrência fixa e contínua, edição de parcelas pagas com preservação da confirmação, auditoria de atualizações e exclusões, transferência com aprovação e rejeição, autorização, séries de receitas e relatórios. Os testes do frontend cobrem filtros combináveis e por período, edição de receitas recebidas, ordenação de parcelas, receitas, próximos vencimentos e relatórios, preservação cronológica do gráfico e abertura da edição em modal.
 
 ## Próximos passos
 
