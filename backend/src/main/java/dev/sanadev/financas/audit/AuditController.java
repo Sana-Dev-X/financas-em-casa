@@ -18,6 +18,11 @@ public class AuditController {
         this.auditService = auditService;
     }
 
+    @GetMapping("/deleted/{entityType}")
+    public List<DeletedAuditEntryResponse> deleted(Authentication authentication, @PathVariable AuditEntityType entityType) {
+        return auditService.deleted(CurrentUser.id(authentication), entityType);
+    }
+
     @GetMapping("/{entityType}/{entityId}")
     public List<AuditLogResponse> history(Authentication authentication, @PathVariable AuditEntityType entityType,
                                           @PathVariable UUID entityId) {

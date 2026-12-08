@@ -27,6 +27,10 @@ export class AuditTrail {
       TRANSFER_REQUESTED: 'Transferência solicitada',
       TRANSFER_APPROVED: 'Transferência aprovada',
       TRANSFER_REJECTED: 'Transferência rejeitada',
+      ARCHIVED: 'Arquivamento',
+      UNARCHIVED: 'Desarquivamento',
+      PAYMENT_REVERSED: 'Estorno de pagamento',
+      RECEIPT_REVERSED: 'Estorno de recebimento',
     };
     return labels[action];
   }

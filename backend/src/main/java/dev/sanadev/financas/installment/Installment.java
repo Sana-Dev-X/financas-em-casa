@@ -64,6 +64,11 @@ public class Installment {
         this.paidAt = Instant.now();
     }
 
+    public void reversePayment() {
+        this.status = InstallmentStatus.PENDING;
+        this.paidAt = null;
+    }
+
     public UUID getId() { return id; }
     public Bill getBill() { return bill; }
     public int getNumber() { return number; }

@@ -20,6 +20,7 @@ server:
   port: ${SERVER_PORT:8080}
 
 app:
+  time-zone: ${APP_TIME_ZONE:America/Sao_Paulo}
   jwt:
     issuer: ${JWT_ISSUER:financas-em-casa-api}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:120}

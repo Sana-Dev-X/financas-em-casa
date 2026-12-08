@@ -1,0 +1,25 @@
+@if (!selectedId()) {
+  <div class="modal-backdrop" (click)="closed.emit()">
+    <section class="audit-modal" role="dialog" aria-modal="true" aria-labelledby="deleted-title" tabindex="-1" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div><h2 id="deleted-title">Registros excluídos</h2><p>Consulte a exclusão e os eventos anteriores, mesmo sem o registro financeiro original.</p></div>
+        <button class="modal-close" aria-label="Fechar registros excluídos" (click)="closed.emit()">×</button>
+      </div>
+      @if (loading()) { <div class="audit-loading skeleton"></div> }
+      @else if (error()) { <div class="alert">{{ error() }}</div> }
+      @else if (!entries().length) { <div class="audit-empty"><strong>Nenhum registro excluído</strong><p>As próximas exclusões aparecerão aqui.</p></div> }
+      @else {
+        <div class="deleted-list">
+          @for (entry of entries(); track entry.entityId) {
+            <button class="deleted-entry" (click)="open(entry)">
+              <span><strong>{{ entry.summary }}</strong><small>Excluído por {{ entry.deletedBy }} em {{ entry.deletedAt | date:'dd/MM/yyyy HH:mm:ss' }}</small></span>
+              <span class="deleted-link">Ver histórico →</span>
+            </button>
+          }
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <app-audit-trail title="Histórico do registro excluído" [logs]="logs()" [loading]="historyLoading()" [error]="historyError()" (closed)="closeHistory()" />
+}

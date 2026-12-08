@@ -89,6 +89,7 @@ public class Income {
     }
 
     public void markReceived() { this.receivedAt = Instant.now(); }
+    public void reverseReceipt() { this.receivedAt = null; }
     public void exclude() { this.excluded = true; }
     public boolean isReceived() { return receivedAt != null; }
     public boolean isExcluded() { return Boolean.TRUE.equals(excluded); }

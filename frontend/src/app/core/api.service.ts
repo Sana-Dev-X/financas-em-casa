@@ -3,8 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  AdminDashboard, AuditLog, Bill, CreateBill, Dashboard, Income, IncomeInput, Installment, MonthlyReport, UpdateBill,
-  UpdateIncome,
+  AdminDashboard, AuditEntityType, AuditLog, Bill, BillVisibility, CreateBill, Dashboard, DeletedAuditEntry, Income,
+  IncomeInput, Installment, MonthlyReport, UpdateBill, UpdateIncome,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -16,8 +16,9 @@ export class ApiService {
     return this.http.get<Dashboard>(`${this.url}/dashboard`);
   }
 
-  bills(): Observable<Bill[]> {
-    return this.http.get<Bill[]>(`${this.url}/bills`);
+  bills(visibility: BillVisibility = 'ACTIVE'): Observable<Bill[]> {
+    const params = new HttpParams().set('visibility', visibility);
+    return this.http.get<Bill[]>(`${this.url}/bills`, { params });
   }
 
   createBill(payload: CreateBill): Observable<Bill> {
@@ -26,6 +27,14 @@ export class ApiService {
 
   updateBill(id: string, payload: UpdateBill): Observable<Bill> {
     return this.http.patch<Bill>(`${this.url}/bills/${id}`, payload);
+  }
+
+  archiveBill(id: string): Observable<Bill> {
+    return this.http.patch<Bill>(`${this.url}/bills/${id}/archive`, {});
+  }
+
+  unarchiveBill(id: string): Observable<Bill> {
+    return this.http.patch<Bill>(`${this.url}/bills/${id}/unarchive`, {});
   }
 
   deleteBill(id: string): Observable<void> {
@@ -48,6 +57,10 @@ export class ApiService {
     return this.http.patch<Installment>(`${this.url}/installments/${id}/pay`, {});
   }
 
+  reversePayment(id: string): Observable<Installment> {
+    return this.http.patch<Installment>(`${this.url}/installments/${id}/reverse`, {});
+  }
+
   incomingBills(): Observable<Bill[]> {
     return this.http.get<Bill[]>(`${this.url}/bills/shared/incoming`);
   }
@@ -64,8 +77,12 @@ export class ApiService {
     return this.http.patch<Bill>(`${this.url}/bills/${id}/reject`, {});
   }
 
-  auditTrail(entityType: 'BILL' | 'INCOME', entityId: string): Observable<AuditLog[]> {
+  auditTrail(entityType: AuditEntityType, entityId: string): Observable<AuditLog[]> {
     return this.http.get<AuditLog[]>(`${this.url}/audit/${entityType}/${entityId}`);
+  }
+
+  deletedAudit(entityType: AuditEntityType): Observable<DeletedAuditEntry[]> {
+    return this.http.get<DeletedAuditEntry[]>(`${this.url}/audit/deleted/${entityType}`);
   }
 
   incomes(): Observable<Income[]> {
@@ -82,6 +99,10 @@ export class ApiService {
 
   receiveIncome(id: string): Observable<Income> {
     return this.http.patch<Income>(`${this.url}/incomes/${id}/receive`, {});
+  }
+
+  reverseReceipt(id: string): Observable<Income> {
+    return this.http.patch<Income>(`${this.url}/incomes/${id}/reverse`, {});
   }
 
   deleteIncome(id: string): Observable<void> {

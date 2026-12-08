@@ -6,6 +6,7 @@ import dev.sanadev.financas.audit.AuditService;
 import dev.sanadev.financas.common.ApiException;
 import dev.sanadev.financas.user.User;
 import dev.sanadev.financas.user.UserService;
+import java.time.Clock;
 import java.time.YearMonth;
 import java.util.HashSet;
 import java.util.List;
@@ -21,13 +22,15 @@ public class IncomeService {
     private final IncomeSeriesRepository seriesRepository;
     private final UserService userService;
     private final AuditService auditService;
+    private final Clock clock;
 
     public IncomeService(IncomeRepository incomeRepository, IncomeSeriesRepository seriesRepository, UserService userService,
-                         AuditService auditService) {
+                         AuditService auditService, Clock clock) {
         this.incomeRepository = incomeRepository;
         this.seriesRepository = seriesRepository;
         this.userService = userService;
         this.auditService = auditService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -48,7 +51,7 @@ public class IncomeService {
 
     @Transactional
     public List<IncomeResponse> list(UUID ownerId) {
-        ensureOccurrences(ownerId, YearMonth.now().plusMonths(12));
+        ensureOccurrences(ownerId, YearMonth.now(clock).plusMonths(12));
         return incomeRepository.findByOwnerIdOrderByReceiptDateDescCreatedAtDesc(ownerId).stream()
             .filter(income -> !income.isExcluded()).map(IncomeResponse::from).toList();
     }
@@ -108,6 +111,18 @@ public class IncomeService {
         User actor = userService.getEntity(ownerId);
         auditService.record(AuditEntityType.INCOME, incomeId, AuditAction.RECEIVED, actor,
             "Recebimento da receita " + income.getDescription() + " registrado.", previous, snapshot(income));
+        return IncomeResponse.from(income);
+    }
+
+    @Transactional
+    public IncomeResponse reverseReceipt(UUID ownerId, UUID incomeId) {
+        Income income = findOwned(ownerId, incomeId);
+        if (!income.isReceived()) return IncomeResponse.from(income);
+        String previous = snapshot(income);
+        income.reverseReceipt();
+        User actor = userService.getEntity(ownerId);
+        auditService.record(AuditEntityType.INCOME, incomeId, AuditAction.RECEIPT_REVERSED, actor,
+            "Recebimento da receita " + income.getDescription() + " estornado.", previous, snapshot(income));
         return IncomeResponse.from(income);
     }
 
