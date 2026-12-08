@@ -42,7 +42,7 @@ Aplicação full-stack para organização financeira doméstica, construída com
 | Frontend | Angular 22, TypeScript, SCSS, Reactive Forms, Signals e Vitest |
 | Backend | Java 25, Spring Boot 4.2, Spring Security, Spring Data JPA e Maven |
 | Autenticação | JWT HS256, OAuth2 Resource Server e BCrypt |
-| Banco | PostgreSQL 17; H2 apenas nos testes |
+| Banco | PostgreSQL 17, Flyway; H2 apenas nos testes |
 | Infraestrutura | Docker Compose, Nginx e GitHub Actions |
 
 ## Arquitetura
@@ -50,15 +50,17 @@ Aplicação full-stack para organização financeira doméstica, construída com
 ```text
 financas-em-casa/
 ├── backend/                    # API REST
-│   └── src/main/java/dev/sanadev/financas/
-│       ├── auth/               # Login, cadastro e emissão do JWT
-│       ├── bill/               # Contas, edição e aprovações
-│       ├── installment/        # Parcelas e pagamentos
-│       ├── income/             # Receitas e recebimentos
-│       ├── report/             # Totais e saldos mensais
-│       ├── dashboard/          # Consolidações pessoais e administrativas
-│       ├── user/               # Usuários e perfis
-│       └── config/             # Segurança, CORS e bootstrap do admin
+│   ├── src/main/java/dev/sanadev/financas/
+│   │   ├── auth/               # Login, cadastro e emissão do JWT
+│   │   ├── bill/               # Contas, edição e aprovações
+│   │   ├── installment/        # Parcelas e pagamentos
+│   │   ├── income/             # Receitas e recebimentos
+│   │   ├── report/             # Totais e saldos mensais
+│   │   ├── dashboard/          # Consolidações pessoais e administrativas
+│   │   ├── audit/              # Trilha de alterações financeiras
+│   │   ├── user/               # Usuários e perfis
+│   │   └── config/             # Segurança, CORS e bootstrap do admin
+│   └── src/main/resources/db/migration/ # Migrações versionadas do banco
 ├── frontend/
 │   └── src/app/
 │       ├── auth/               # Login e cadastro
@@ -82,8 +84,10 @@ Pré-requisitos: Docker com Compose.
 cp .env.example .env
 # No Windows: copy .env.example .env
 
-docker compose up --build
+docker compose up --build -d
 ```
+
+O perfil padrão é `dev`. O frontend só é iniciado depois que o banco e o health check do backend estiverem saudáveis.
 
 Acesse `http://localhost:4200`. Com os valores de exemplo, o administrador local é:
 
@@ -92,7 +96,7 @@ Acesse `http://localhost:4200`. Com os valores de exemplo, o administrador local
 
 Essas credenciais são apenas para desenvolvimento. Altere `APP_ADMIN_PASSWORD` e `JWT_SECRET` antes de qualquer publicação.
 
-Se a porta PostgreSQL já estiver ocupada, ajuste `DB_PORT` no `.env` sem remover volumes ou apagar o banco existente.
+Se a porta PostgreSQL já estiver ocupada, ajuste `DB_PORT` no `.env` sem remover volumes ou apagar o banco existente. No Compose, a API não é publicada diretamente na porta 8080: o Nginx do frontend encaminha `/api` para o backend na rede interna.
 
 ## Executando em modo desenvolvimento
 
@@ -116,7 +120,7 @@ cd backend
 # Windows: mvnw.cmd spring-boot:run
 ```
 
-A API fica em `http://localhost:8080`; o health check está em `/actuator/health`.
+O perfil `dev` é ativado por padrão. A API fica em `http://localhost:8080`; o health check está em `/actuator/health`.
 
 ### 3. Frontend
 
@@ -132,16 +136,34 @@ O Angular usa `http://localhost:8080/api` em desenvolvimento. Em produção, o N
 
 | Variável | Descrição | Padrão local |
 | --- | --- | --- |
-| `DB_URL` | URL JDBC do PostgreSQL | `jdbc:postgresql://localhost:5432/financas_em_casa` |
-| `DB_USERNAME` | Usuário do banco | `postgres` |
-| `DB_PASSWORD` | Senha do banco | `postgres` |
+| `SPRING_PROFILES_ACTIVE` | Perfil da aplicação: `dev` ou `prod` | `dev` |
+| `APP_PORT` | Porta pública do frontend no Compose | `4200` |
+| `DB_PORT` | Porta pública do PostgreSQL no Compose | `5432` |
+| `POSTGRES_DB` | Banco criado pelo container | `financas_em_casa` |
+| `POSTGRES_USER` | Usuário criado pelo container | `postgres` |
+| `POSTGRES_PASSWORD` | Senha criada pelo container | `postgres` |
+| `DB_URL` | URL JDBC usada pela API | `jdbc:postgresql://localhost:5432/financas_em_casa` |
+| `DB_USERNAME` | Usuário do banco usado pela API | `postgres` |
+| `DB_PASSWORD` | Senha do banco usada pela API | `postgres` |
 | `JWT_SECRET` | Chave HMAC, com no mínimo 32 caracteres | Valor inseguro somente para desenvolvimento |
+| `JWT_ISSUER` | Emissor registrado no token | `financas-em-casa-api` |
 | `JWT_EXPIRATION_MINUTES` | Duração do token | `120` |
 | `APP_ADMIN_NAME` | Nome do administrador | `Administrador` |
 | `APP_ADMIN_EMAIL` | E-mail do administrador | `admin@financasemcasa.dev` |
 | `APP_ADMIN_PASSWORD` | Senha sincronizada na inicialização | `Admin123!` |
 | `CORS_ALLOWED_ORIGINS` | Origens separadas por vírgula | `http://localhost:4200` |
-| `JPA_DDL_AUTO` | Estratégia de schema do Hibernate | `update` |
+| `SERVER_PORT` | Porta da API no modo desenvolvimento | `8080` |
+
+No perfil `prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` e `CORS_ALLOWED_ORIGINS` são obrigatórios e não possuem valores padrão.
+
+### Migrações de banco
+
+- O Flyway aplica as migrações antes da validação do schema pelo Hibernate.
+- A migração `V1` cria o schema em bancos vazios.
+- Em um banco já criado pelo Hibernate, o baseline é registrado na versão `1`, sem recriar as tabelas existentes.
+- Novas alterações estruturais devem usar scripts incrementais (`V2`, `V3`, etc.), sem editar migrações já aplicadas.
+- A tabela `flyway_schema_history` faz parte do controle de versão do banco e não deve ser removida.
+- O perfil `test` executa a mesma migração inicial no H2 e valida as entidades com `ddl-auto: validate`; nos demais perfis, o Hibernate não altera o schema automaticamente.
 
 O cadastro público sempre cria usuários `BASIC`; não existe campo de perfil no payload de registro.
 
@@ -276,11 +298,10 @@ cd frontend && npm test -- --watch=false
 cd frontend && npm run build
 ```
 
-Os testes de integração do backend usam H2 e cobrem autenticação, perfis, recorrência fixa e contínua, edição de parcelas pagas com preservação da confirmação, auditoria de atualizações e exclusões, transferência com aprovação e rejeição, autorização, séries de receitas e relatórios. Os testes do frontend cobrem filtros combináveis e por período, edição de receitas recebidas, ordenação de parcelas, receitas, próximos vencimentos e relatórios, preservação cronológica do gráfico e abertura da edição em modal.
+Os testes de integração do backend usam H2 e cobrem a aplicação da migração Flyway com validação do schema, autenticação, perfis, recorrência fixa e contínua, edição de parcelas pagas com preservação da confirmação, auditoria de atualizações e exclusões, transferência com aprovação e rejeição, autorização, séries de receitas e relatórios. Os testes do frontend cobrem filtros combináveis e por período, edição de receitas recebidas, ordenação de parcelas, receitas, próximos vencimentos e relatórios, preservação cronológica do gráfico e abertura da edição em modal.
 
 ## Próximos passos
 
-- Migrações versionadas com Flyway e perfis separados por ambiente.
 - Arquivamento de contas, estorno de pagamento e anexos de comprovantes.
 - Paginação server-side e relatórios exportáveis.
 - Refresh token rotativo e recuperação de senha.

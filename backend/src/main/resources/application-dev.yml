@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/financas_em_casa}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:validate}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:local-development-secret-change-me-32-chars}
+  admin:
+    name: ${APP_ADMIN_NAME:Administrador}
+    email: ${APP_ADMIN_EMAIL:admin@financasemcasa.dev}
+    password: ${APP_ADMIN_PASSWORD:Admin123!}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
