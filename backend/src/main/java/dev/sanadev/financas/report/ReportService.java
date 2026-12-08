@@ -7,10 +7,11 @@ import dev.sanadev.financas.income.Income;
 import dev.sanadev.financas.income.IncomeRepository;
 import dev.sanadev.financas.income.IncomeService;
 import dev.sanadev.financas.installment.Installment;
+import dev.sanadev.financas.installment.InstallmentStatus;
 import dev.sanadev.financas.user.UserService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,13 +27,15 @@ public class ReportService {
     private final IncomeRepository incomeRepository;
     private final IncomeService incomeService;
     private final UserService userService;
+    private final Clock clock;
 
     public ReportService(BillRepository billRepository, IncomeRepository incomeRepository, IncomeService incomeService,
-                         UserService userService) {
+                         UserService userService, Clock clock) {
         this.billRepository = billRepository;
         this.incomeRepository = incomeRepository;
         this.incomeService = incomeService;
         this.userService = userService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -53,21 +56,27 @@ public class ReportService {
         for (YearMonth month = from; !month.isAfter(to); month = month.plusMonths(1)) {
             YearMonth current = month;
             BigDecimal expectedBills = bills.stream().flatMap(bill -> bill.getInstallments().stream())
-                .filter(item -> YearMonth.from(item.getDueDate()).equals(current))
+                .filter(item -> YearMonth.from(item.getDueDate()).equals(current) && includeInExpected(item, current))
                 .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal paidExpenses = bills.stream().flatMap(bill -> bill.getInstallments().stream())
-                .filter(item -> inMonth(item.getPaidAt() == null ? null : item.getPaidAt().atZone(ZoneId.systemDefault()), current))
+                .filter(item -> inMonth(item.getPaidAt() == null ? null : item.getPaidAt().atZone(clock.getZone()), current))
                 .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal expectedIncomes = incomes.stream()
                 .filter(item -> YearMonth.from(item.getReceiptDate()).equals(current))
                 .map(Income::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal receivedIncomes = incomes.stream()
-                .filter(item -> inMonth(item.getReceivedAt() == null ? null : item.getReceivedAt().atZone(ZoneId.systemDefault()), current))
+                .filter(item -> inMonth(item.getReceivedAt() == null ? null : item.getReceivedAt().atZone(clock.getZone()), current))
                 .map(Income::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             report.add(new MonthlyReportResponse(current, expectedBills, paidExpenses, expectedIncomes, receivedIncomes,
                 expectedIncomes.subtract(expectedBills), receivedIncomes.subtract(paidExpenses)));
         }
         return report;
+    }
+
+    private boolean includeInExpected(Installment installment, YearMonth month) {
+        if (installment.getStatus() == InstallmentStatus.PAID || !installment.getBill().isArchived()) return true;
+        YearMonth archivedMonth = YearMonth.from(installment.getBill().getArchivedAt().atZone(clock.getZone()));
+        return month.isBefore(archivedMonth);
     }
 
     private YearMonth parseMonth(String value, String label) {

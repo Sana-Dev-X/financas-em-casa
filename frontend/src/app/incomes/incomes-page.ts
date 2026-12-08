@@ -1,17 +1,18 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuditTrail } from '../core/audit-trail';
+import { DeletedHistory } from '../core/deleted-history';
 import { AuditLog, Income, IncomeEditScope, IncomeInput, IncomeRecurrence, IncomeType, UpdateIncome } from '../core/models';
 
 type SortColumn = 'description' | 'type' | 'receiptDate' | 'recurrence' | 'amount' | 'status';
 
 @Component({
   selector: 'app-incomes-page',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, AuditTrail],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, AuditTrail, DeletedHistory],
   templateUrl: './incomes-page.html',
-  styleUrl: './incomes-page.scss',
+  styleUrls: ['./incomes-page.scss', './incomes-integrity.scss'],
 })
 export class IncomesPage implements OnInit {
   private readonly api = inject(ApiService);
@@ -24,6 +25,7 @@ export class IncomesPage implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showForm = signal(false);
+  readonly showDeletedHistory = signal(false);
   readonly editingId = signal('');
   readonly editingSeriesId = signal('');
   readonly editingReceived = signal(false);
@@ -70,6 +72,11 @@ export class IncomesPage implements OnInit {
   });
 
   ngOnInit(): void { this.load(); }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.showDeletedHistory()) this.showDeletedHistory.set(false);
+  }
 
   load(): void {
     this.api.incomes().subscribe({
@@ -132,6 +139,22 @@ export class IncomesPage implements OnInit {
     this.api.receiveIncome(income.id).subscribe({
       next: () => { this.busyId.set(''); this.load(); },
       error: () => { this.busyId.set(''); this.error.set('Não foi possível registrar o recebimento.'); },
+    });
+  }
+
+  reverse(income: Income): void {
+    if (!confirm(`Estornar o recebimento de “${income.description}”? A entrada voltará para as receitas previstas.`)) return;
+    this.busyId.set(income.id);
+    this.api.reverseReceipt(income.id).subscribe({
+      next: () => {
+        this.busyId.set('');
+        this.notice.set('Recebimento estornado. A operação foi registrada no histórico.');
+        this.load();
+      },
+      error: error => {
+        this.busyId.set('');
+        this.error.set(error.error?.message ?? 'Não foi possível estornar o recebimento.');
+      },
     });
   }
 

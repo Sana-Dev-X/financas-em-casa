@@ -83,6 +83,7 @@ public class Bill {
 
     private Instant transferRequestedAt;
     private Instant transferRespondedAt;
+    private Instant archivedAt;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -157,7 +158,10 @@ public class Bill {
         this.transferRespondedAt = Instant.now();
     }
 
+    public void archive() { this.archivedAt = Instant.now(); }
+    public void unarchive() { this.archivedAt = null; }
     public boolean isApproved() { return getApprovalStatus() == ApprovalStatus.APPROVED; }
+    public boolean isArchived() { return archivedAt != null; }
     public boolean isShared() { return !getCreatedBy().getId().equals(owner.getId()); }
     public boolean hasPendingTransfer() { return transferStatus == TransferStatus.PENDING_APPROVAL; }
     public UUID getId() { return id; }
@@ -178,6 +182,7 @@ public class Bill {
     public TransferStatus getTransferStatus() { return transferStatus; }
     public Instant getTransferRequestedAt() { return transferRequestedAt; }
     public Instant getTransferRespondedAt() { return transferRespondedAt; }
+    public Instant getArchivedAt() { return archivedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public List<Installment> getInstallments() { return installments; }
 }

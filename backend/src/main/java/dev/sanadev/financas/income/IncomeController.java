@@ -47,6 +47,11 @@ public class IncomeController {
         return incomeService.receive(CurrentUser.id(authentication), incomeId);
     }
 
+    @PatchMapping("/{incomeId}/reverse")
+    public IncomeResponse reverseReceipt(Authentication authentication, @PathVariable UUID incomeId) {
+        return incomeService.reverseReceipt(CurrentUser.id(authentication), incomeId);
+    }
+
     @DeleteMapping("/{incomeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Authentication authentication, @PathVariable UUID incomeId) {

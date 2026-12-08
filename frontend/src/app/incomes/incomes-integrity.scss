@@ -1,0 +1,2 @@
+.page-actions { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 700px) { .page-heading { align-items: flex-start; }.page-actions { align-items: stretch; flex-direction: column-reverse; } }

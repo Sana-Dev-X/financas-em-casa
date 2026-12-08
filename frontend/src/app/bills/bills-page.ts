@@ -3,17 +3,18 @@ import { Component, HostListener, OnInit, computed, inject, signal } from '@angu
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuditTrail } from '../core/audit-trail';
+import { DeletedHistory } from '../core/deleted-history';
 import { categoryLabel, recurrenceLabel } from '../core/labels';
-import { AuditLog, Bill, Category, CreateBill, Installment, Recurrence, UpdateBill } from '../core/models';
+import { AuditLog, Bill, BillVisibility, Category, CreateBill, Installment, Recurrence, UpdateBill } from '../core/models';
 
 type SortColumn = 'number' | 'dueDate' | 'amount' | 'status';
 type StatusFilter = 'ALL' | 'PENDING' | 'PAID' | 'OVERDUE';
 
 @Component({
   selector: 'app-bills-page',
-  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, ReactiveFormsModule, AuditTrail],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, ReactiveFormsModule, AuditTrail, DeletedHistory],
   templateUrl: './bills-page.html',
-  styleUrls: ['./bills-page.scss', './bills-filters.scss'],
+  styleUrls: ['./bills-page.scss', './bills-filters.scss', './bills-integrity.scss'],
 })
 export class BillsPage implements OnInit {
   private readonly api = inject(ApiService);
@@ -24,12 +25,15 @@ export class BillsPage implements OnInit {
   readonly showForm = signal(false);
   readonly showEditModal = signal(false);
   readonly showFilters = signal(false);
+  readonly showDeletedHistory = signal(false);
   readonly editingId = signal('');
   readonly expandedId = signal('');
   readonly payingId = signal('');
+  readonly busyBillId = signal('');
   readonly error = signal('');
   readonly notice = signal('');
   readonly search = signal('');
+  readonly visibility = signal<BillVisibility>('ACTIVE');
   readonly categoryFilter = signal<'ALL' | Category>('ALL');
   readonly recurrenceFilter = signal<'ALL' | Recurrence>('ALL');
   readonly statusFilter = signal<StatusFilter>('ALL');
@@ -79,13 +83,24 @@ export class BillsPage implements OnInit {
   onEscape(): void {
     if (this.showEditModal()) this.closeEdit();
     if (this.transferTarget()) this.closeTransfer();
+    if (this.showDeletedHistory()) this.showDeletedHistory.set(false);
   }
 
   load(): void {
-    this.api.bills().subscribe({
+    this.api.bills(this.visibility()).subscribe({
       next: bills => { this.bills.set(bills); this.loading.set(false); },
       error: () => { this.loading.set(false); this.error.set('Não foi possível carregar as contas.'); },
     });
+  }
+
+  changeVisibility(visibility: BillVisibility): void {
+    if (this.visibility() === visibility) return;
+    this.visibility.set(visibility);
+    this.bills.set([]);
+    this.expandedId.set('');
+    this.error.set('');
+    this.loading.set(true);
+    this.load();
   }
 
   openCreate(): void {
@@ -152,6 +167,40 @@ export class BillsPage implements OnInit {
     this.api.pay(installmentId).subscribe({
       next: () => { this.payingId.set(''); this.load(); },
       error: () => { this.payingId.set(''); this.error.set('Não foi possível atualizar a parcela.'); },
+    });
+  }
+
+  reversePayment(installment: Installment): void {
+    if (!confirm(`Estornar o pagamento da parcela #${installment.number}? O valor voltará para as pendências.`)) return;
+    this.payingId.set(installment.id);
+    this.api.reversePayment(installment.id).subscribe({
+      next: () => {
+        this.payingId.set('');
+        this.notice.set('Pagamento estornado. A operação foi registrada no histórico.');
+        this.load();
+      },
+      error: error => {
+        this.payingId.set('');
+        this.error.set(error.error?.message ?? 'Não foi possível estornar o pagamento.');
+      },
+    });
+  }
+
+  toggleArchive(bill: Bill): void {
+    const archiving = !bill.archivedAt;
+    if (archiving && !confirm(`Arquivar “${bill.name}”? As pendências sairão dos dashboards, mas o histórico será preservado.`)) return;
+    this.busyBillId.set(bill.id);
+    const request = archiving ? this.api.archiveBill(bill.id) : this.api.unarchiveBill(bill.id);
+    request.subscribe({
+      next: () => {
+        this.busyBillId.set('');
+        this.notice.set(archiving ? 'Conta arquivada com histórico preservado.' : 'Conta desarquivada. As pendências voltaram aos dashboards.');
+        this.load();
+      },
+      error: error => {
+        this.busyBillId.set('');
+        this.error.set(error.error?.message ?? 'Não foi possível alterar o arquivamento da conta.');
+      },
     });
   }
 

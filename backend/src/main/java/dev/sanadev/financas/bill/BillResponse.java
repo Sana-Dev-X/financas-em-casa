@@ -15,7 +15,7 @@ public record BillResponse(
     Category category, BigDecimal amount, LocalDate firstDueDate, RecurrenceType recurrence, Integer totalInstallments,
     long paidInstallments, long pendingInstallments, BigDecimal pendingAmount,
     UUID transferRecipientId, String transferRecipientName, UUID transferRequestedById, String transferRequestedByName,
-    TransferStatus transferStatus, Instant transferRequestedAt, Instant transferRespondedAt,
+    TransferStatus transferStatus, Instant transferRequestedAt, Instant transferRespondedAt, Instant archivedAt,
     List<InstallmentResponse> installments
 ) {
     public static BillResponse from(Bill bill) {
@@ -36,6 +36,7 @@ public record BillResponse(
             bill.getTransferRecipient() == null ? null : bill.getTransferRecipient().getName(),
             bill.getTransferRequestedBy() == null ? null : bill.getTransferRequestedBy().getId(),
             bill.getTransferRequestedBy() == null ? null : bill.getTransferRequestedBy().getName(),
-            bill.getTransferStatus(), bill.getTransferRequestedAt(), bill.getTransferRespondedAt(), installments);
+            bill.getTransferStatus(), bill.getTransferRequestedAt(), bill.getTransferRespondedAt(), bill.getArchivedAt(),
+            installments);
     }
 }

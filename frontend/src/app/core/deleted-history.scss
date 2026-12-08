@@ -1,0 +1,8 @@
+.deleted-list { display: grid; gap: 10px; padding: 20px 24px 24px; }
+.deleted-entry { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 15px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--background); font: inherit; text-align: left; cursor: pointer; }
+.deleted-entry:hover { border-color: var(--primary); background: var(--hover); }
+.deleted-entry strong, .deleted-entry small { display: block; }
+.deleted-entry strong { font-size: 12px; line-height: 1.5; }
+.deleted-entry small { margin-top: 5px; color: var(--muted); font-size: 10px; }
+.deleted-link { flex-shrink: 0; color: var(--primary); font-size: 10px; font-weight: 700; }
+@media (max-width: 620px) { .deleted-list { padding: 16px; }.deleted-entry { align-items: flex-start; flex-direction: column; gap: 10px; } }

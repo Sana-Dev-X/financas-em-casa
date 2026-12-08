@@ -1,0 +1,11 @@
+.page-actions { display: flex; align-items: center; gap: 10px; }
+.visibility-panel { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; padding: 12px 16px; }
+.visibility-panel > small { color: var(--muted); font-size: 10px; line-height: 1.5; text-align: right; }
+.visibility-options { display: flex; gap: 5px; padding: 4px; border-radius: 10px; background: var(--background); }
+.visibility-options button { padding: 8px 14px; border: 0; border-radius: 7px; color: var(--muted); background: transparent; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
+.visibility-options button.active { color: var(--primary); background: var(--surface); box-shadow: 0 1px 5px rgba(10, 25, 47, .09); }
+.archive-badge { display: inline-flex; margin-top: 7px; padding: 3px 7px; border-radius: 5px; color: var(--muted); background: var(--background); font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.archived-card { opacity: .82; }.archived-card .bill-summary:hover { opacity: 1; }
+.bill-actions button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 700px) { .page-heading { align-items: flex-start; }.page-actions { align-items: stretch; flex-direction: column-reverse; }.visibility-panel { align-items: flex-start; flex-direction: column; }.visibility-panel > small { text-align: left; } }
+@media (max-width: 420px) { .visibility-options { width: 100%; }.visibility-options button { flex: 1; padding-right: 8px; padding-left: 8px; } }

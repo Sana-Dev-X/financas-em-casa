@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,8 +34,9 @@ public class BillController {
     }
 
     @GetMapping("/bills")
-    public List<BillResponse> list(Authentication authentication) {
-        return billService.list(CurrentUser.id(authentication));
+    public List<BillResponse> list(Authentication authentication,
+                                   @RequestParam(defaultValue = "ACTIVE") BillVisibility visibility) {
+        return billService.list(CurrentUser.id(authentication), visibility);
     }
 
     @GetMapping("/bills/shared/incoming")
@@ -84,6 +86,16 @@ public class BillController {
         return billService.rejectTransfer(CurrentUser.id(authentication), billId);
     }
 
+    @PatchMapping("/bills/{billId}/archive")
+    public BillResponse archive(Authentication authentication, @PathVariable UUID billId) {
+        return billService.archive(CurrentUser.id(authentication), billId);
+    }
+
+    @PatchMapping("/bills/{billId}/unarchive")
+    public BillResponse unarchive(Authentication authentication, @PathVariable UUID billId) {
+        return billService.unarchive(CurrentUser.id(authentication), billId);
+    }
+
     @DeleteMapping("/bills/{billId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Authentication authentication, @PathVariable UUID billId) {
@@ -93,5 +105,10 @@ public class BillController {
     @PatchMapping("/installments/{installmentId}/pay")
     public InstallmentResponse pay(Authentication authentication, @PathVariable UUID installmentId) {
         return billService.pay(CurrentUser.id(authentication), installmentId);
+    }
+
+    @PatchMapping("/installments/{installmentId}/reverse")
+    public InstallmentResponse reversePayment(Authentication authentication, @PathVariable UUID installmentId) {
+        return billService.reversePayment(CurrentUser.id(authentication), installmentId);
     }
 }

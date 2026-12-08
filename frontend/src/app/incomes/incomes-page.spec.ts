@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { vi } from 'vitest';
 import { ApiService } from '../core/api.service';
 import { Income } from '../core/models';
 import { IncomesPage } from './incomes-page';
@@ -12,16 +13,26 @@ const incomes: Income[] = [
 
 describe('IncomesPage', () => {
   let component: IncomesPage;
+  let api: {
+    incomes: ReturnType<typeof vi.fn>;
+    reverseReceipt: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
+    api = {
+      incomes: vi.fn(() => of(incomes)),
+      reverseReceipt: vi.fn(() => of({ ...incomes[0], received: false, receivedAt: null })),
+    };
     await TestBed.configureTestingModule({
       imports: [IncomesPage],
-      providers: [{ provide: ApiService, useValue: { incomes: () => of(incomes) } }],
+      providers: [{ provide: ApiService, useValue: api }],
     }).compileComponents();
     const fixture = TestBed.createComponent(IncomesPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it('filters incomes by receipt period and validates the interval', () => {
     component.periodFrom.set('2026-12-01');
@@ -49,5 +60,12 @@ describe('IncomesPage', () => {
     expect(component.editingReceived()).toBe(true);
     expect(component.form.controls.recurrence.disabled).toBe(true);
     expect(component.form.getRawValue().amount).toBe(3000);
+  });
+
+  it('reverses a received income after confirmation', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    component.reverse(incomes[0]);
+    expect(api.reverseReceipt).toHaveBeenCalledWith('i-1');
+    expect(component.notice()).toContain('Recebimento estornado');
   });
 });

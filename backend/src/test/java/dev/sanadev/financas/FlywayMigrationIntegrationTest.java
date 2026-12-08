@@ -19,6 +19,6 @@ class FlywayMigrationIntegrationTest {
     void shouldApplyVersionedSchemaBeforeHibernateValidation() {
         var current = flyway.info().current();
         assertNotNull(current);
-        assertEquals("1", current.getVersion().getVersion());
+        assertEquals("2", current.getVersion().getVersion());
     }
 }

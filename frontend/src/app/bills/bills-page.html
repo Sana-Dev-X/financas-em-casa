@@ -17,13 +17,21 @@
 
 <section class="page-heading">
   <div><p class="eyebrow">CONTROLE FINANCEIRO</p><h1>Minhas contas</h1><p>Cadastre, filtre e acompanhe cada vencimento.</p></div>
-  <button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova conta' }}</button>
+  <div class="page-actions"><button class="secondary-button" (click)="showDeletedHistory.set(true)">Registros excluídos</button><button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova conta' }}</button></div>
 </section>
 @if (notice()) { <div class="notice">{{ notice() }}</div> }
 @if (error() && !showEditModal() && !transferTarget()) { <div class="alert">{{ error() }}</div> }
 @if (showForm()) {
   <section class="panel form-panel"><div class="panel-heading"><div><h2>Nova conta</h2><p>O valor informado será aplicado a cada parcela.</p></div></div><ng-container [ngTemplateOutlet]="billFormFields" /></section>
 }
+<section class="panel visibility-panel">
+  <div class="visibility-options" role="group" aria-label="Exibição das contas">
+    <button [class.active]="visibility() === 'ACTIVE'" [attr.aria-pressed]="visibility() === 'ACTIVE'" (click)="changeVisibility('ACTIVE')">Ativas</button>
+    <button [class.active]="visibility() === 'ARCHIVED'" [attr.aria-pressed]="visibility() === 'ARCHIVED'" (click)="changeVisibility('ARCHIVED')">Arquivadas</button>
+    <button [class.active]="visibility() === 'ALL'" [attr.aria-pressed]="visibility() === 'ALL'" (click)="changeVisibility('ALL')">Todas</button>
+  </div>
+  <small>Contas arquivadas preservam parcelas e auditoria, mas não aceitam alterações financeiras.</small>
+</section>
 <section class="panel filters-panel">
   <button class="filters-toggle" (click)="showFilters.update(value => !value)" [attr.aria-expanded]="showFilters()"><span><strong>Filtros avançados</strong><small>Nome, tipo, recorrência, status e vencimento</small></span><span>{{ hasActiveFilters() ? 'Filtros ativos' : '' }} {{ showFilters() ? '⌃' : '⌄' }}</span></button>
   @if (showFilters()) {
@@ -39,26 +47,34 @@
   }
 </section>
 @if (loading()) { <div class="skeleton table-placeholder"></div> } @else if (!bills().length) {
-  <section class="panel empty-state large"><span>▤</span><h2>Sua lista está vazia</h2><p>Cadastre uma conta para começar a acompanhar seus vencimentos.</p><button class="primary-button" (click)="openCreate()">Cadastrar primeira conta</button></section>
+  <section class="panel empty-state large"><span>▤</span><h2>Nenhuma conta nesta visualização</h2><p>{{ visibility() === 'ARCHIVED' ? 'As contas arquivadas aparecerão aqui.' : 'Cadastre uma conta para começar a acompanhar seus vencimentos.' }}</p>@if (visibility() !== 'ARCHIVED') {<button class="primary-button" (click)="openCreate()">Cadastrar primeira conta</button>}</section>
 } @else if (!filteredBills().length) {
   <section class="panel empty-state"><span>⌕</span><h3>Nenhuma conta encontrada</h3><p>Ajuste os filtros para ampliar sua busca.</p><button class="secondary-button" (click)="clearFilters()">Limpar filtros</button></section>
 } @else {
   <div class="bill-list">
     @for (bill of filteredBills(); track bill.id) {
-      <article class="panel bill-card">
+      <article class="panel bill-card" [class.archived-card]="bill.archivedAt">
         <button class="bill-summary" (click)="expandedId.set(expandedId() === bill.id ? '' : bill.id)" [attr.aria-expanded]="expandedId() === bill.id">
-          <span class="bill-icon large-icon">⌂</span><span class="bill-main"><strong>{{ bill.name }}</strong><small>{{ categoryLabel(bill.category) }} · {{ recurrenceLabel(bill.recurrence) }}</small></span>
+          <span class="bill-icon large-icon">⌂</span><span class="bill-main"><strong>{{ bill.name }}</strong><small>{{ categoryLabel(bill.category) }} · {{ recurrenceLabel(bill.recurrence) }}</small>@if (bill.archivedAt) {<span class="archive-badge">Arquivada</span>}</span>
           <span class="bill-meta"><small>VALOR DA PARCELA</small><strong>{{ bill.amount | currency:'BRL' }}</strong></span>
           <span class="bill-meta"><small>PARCELAS</small><strong>{{ bill.totalInstallments ?? 'Contínuas' }}</strong></span>
           <span class="bill-meta"><small>PENDENTE</small><strong>{{ bill.pendingAmount | currency:'BRL' }}</strong></span><span class="chevron">{{ expandedId() === bill.id ? '⌃' : '⌄' }}</span>
         </button>
         @if (expandedId() === bill.id) {
           <div class="installments">
-            <div class="installments-heading"><p>{{ bill.description || 'Acompanhe os pagamentos desta conta.' }}</p><div class="bill-actions"><button class="small-button" (click)="edit(bill)">Editar</button><button class="small-button" (click)="openHistory(bill)">Histórico</button><button class="small-button" [disabled]="bill.transferStatus === 'PENDING_APPROVAL'" (click)="openTransfer(bill)">Transferir</button><button class="danger-link" (click)="delete(bill)">Excluir conta</button></div></div>
+            <div class="installments-heading"><p>{{ bill.description || 'Acompanhe os pagamentos desta conta.' }}</p><div class="bill-actions">
+              @if (bill.archivedAt) {
+                <button class="small-button" [disabled]="busyBillId() === bill.id" (click)="toggleArchive(bill)">Desarquivar</button>
+              } @else {
+                <button class="small-button" (click)="edit(bill)">Editar</button><button class="small-button" [disabled]="bill.transferStatus === 'PENDING_APPROVAL'" (click)="openTransfer(bill)">Transferir</button><button class="small-button" [disabled]="busyBillId() === bill.id || bill.transferStatus === 'PENDING_APPROVAL'" (click)="toggleArchive(bill)">Arquivar</button>
+              }
+              <button class="small-button" (click)="openHistory(bill)">Histórico</button><button class="danger-link" (click)="delete(bill)">Excluir conta</button>
+            </div></div>
+            @if (bill.archivedAt) { <p class="transfer-note">Conta arquivada. Desarquive para editar, transferir, pagar ou estornar parcelas.</p> }
             @if (bill.transferStatus === 'PENDING_APPROVAL') { <p class="transfer-note">Transferência para {{ bill.transferRecipientName }} aguardando aprovação. A conta continua com você até a resposta.</p> }
             @if (bill.portalLink) { <a class="portal-link" [href]="bill.portalLink" target="_blank" rel="noopener noreferrer">Abrir portal de pagamento <span>↗</span></a> }
             <div class="table-wrap"><table><thead><tr><th [attr.aria-sort]="ariaSort('number')"><button class="sort-button" (click)="sortBy('number')">PARCELA <span>{{ sortIcon('number') }}</span></button></th><th [attr.aria-sort]="ariaSort('dueDate')"><button class="sort-button" (click)="sortBy('dueDate')">VENCIMENTO <span>{{ sortIcon('dueDate') }}</span></button></th><th [attr.aria-sort]="ariaSort('amount')"><button class="sort-button" (click)="sortBy('amount')">VALOR <span>{{ sortIcon('amount') }}</span></button></th><th [attr.aria-sort]="ariaSort('status')"><button class="sort-button" (click)="sortBy('status')">STATUS <span>{{ sortIcon('status') }}</span></button></th><th></th></tr></thead><tbody>
-              @for (item of visibleInstallments(bill); track item.id) {<tr><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item.dueDate, item.status)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="item.status === 'PAID'" [class.late]="isOverdue(item.dueDate, item.status)">{{ item.status === 'PAID' ? 'Paga' : isOverdue(item.dueDate, item.status) ? 'Em atraso' : 'Pendente' }}</span></td><td>@if (item.status === 'PENDING') {<button class="small-button" (click)="pay(item.id)" [disabled]="payingId() === item.id">Marcar pago</button>}</td></tr>} @empty {<tr><td colspan="5" class="empty-row">Nenhuma parcela corresponde aos filtros.</td></tr>}
+              @for (item of visibleInstallments(bill); track item.id) {<tr><td>#{{ item.number }}</td><td [class.overdue-text]="isOverdue(item.dueDate, item.status)">{{ item.dueDate | date:'dd/MM/yyyy' }}</td><td class="amount">{{ item.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="item.status === 'PAID'" [class.late]="isOverdue(item.dueDate, item.status)">{{ item.status === 'PAID' ? 'Paga' : isOverdue(item.dueDate, item.status) ? 'Em atraso' : 'Pendente' }}</span></td><td>@if (!bill.archivedAt && item.status === 'PENDING') {<button class="small-button" (click)="pay(item.id)" [disabled]="payingId() === item.id">Marcar pago</button>} @else if (!bill.archivedAt) {<button class="small-button" (click)="reversePayment(item)" [disabled]="payingId() === item.id">Estornar</button>}</td></tr>} @empty {<tr><td colspan="5" class="empty-row">Nenhuma parcela corresponde aos filtros.</td></tr>}
             </tbody></table></div>
           </div>
         }
@@ -92,4 +108,7 @@
 
 @if (historyBill(); as bill) {
   <app-audit-trail [title]="'Histórico · ' + bill.name" [logs]="auditLogs()" [loading]="historyLoading()" [error]="historyError()" (closed)="closeHistory()" />
+}
+@if (showDeletedHistory()) {
+  <app-deleted-history entityType="BILL" (closed)="showDeletedHistory.set(false)" />
 }

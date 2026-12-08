@@ -54,8 +54,19 @@ public class BillService {
 
     @Transactional(readOnly = true)
     public List<BillResponse> list(UUID ownerId) {
+        return list(ownerId, BillVisibility.ACTIVE);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BillResponse> list(UUID ownerId, BillVisibility visibility) {
         userService.getEntity(ownerId);
-        return billRepository.findApprovedByOwnerId(ownerId).stream().map(BillResponse::from).toList();
+        return billRepository.findApprovedByOwnerId(ownerId).stream()
+            .filter(bill -> switch (visibility) {
+                case ACTIVE -> !bill.isArchived();
+                case ARCHIVED -> bill.isArchived();
+                case ALL -> true;
+            })
+            .map(BillResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +130,7 @@ public class BillService {
     @Transactional
     public BillResponse requestTransfer(UUID ownerId, UUID billId, TransferBillRequest request) {
         Bill bill = findOwned(ownerId, billId);
+        ensureActive(bill);
         if (!bill.isApproved()) {
             throw new ApiException(HttpStatus.CONFLICT, "Somente contas aprovadas podem ser transferidas.");
         }
@@ -146,7 +158,7 @@ public class BillService {
         String previous = snapshot(bill);
         bill.approveTransfer();
         Bill saved = billRepository.saveAndFlush(bill);
-        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_APPROVED, actor,
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_APPROVED, actor, saved.getOwner().getId(),
             "Transferência aprovada; propriedade alterada de " + previousOwner + " para " + actor.getName() + ".",
             previous, snapshot(saved));
         return BillResponse.from(saved);
@@ -159,8 +171,38 @@ public class BillService {
         String previous = snapshot(bill);
         bill.rejectTransfer();
         Bill saved = billRepository.saveAndFlush(bill);
-        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_REJECTED, actor,
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.TRANSFER_REJECTED, actor, saved.getOwner().getId(),
             "Transferência rejeitada; a conta permaneceu com " + saved.getOwner().getName() + ".", previous, snapshot(saved));
+        return BillResponse.from(saved);
+    }
+
+    @Transactional
+    public BillResponse archive(UUID ownerId, UUID billId) {
+        Bill bill = findOwned(ownerId, billId);
+        if (!bill.isApproved()) throw new ApiException(HttpStatus.CONFLICT, "Somente contas aprovadas podem ser arquivadas.");
+        if (bill.hasPendingTransfer()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Aguarde a resposta da transferência antes de arquivar a conta.");
+        }
+        if (bill.isArchived()) return BillResponse.from(bill);
+        User actor = userService.getEntity(ownerId);
+        String previous = snapshot(bill);
+        bill.archive();
+        Bill saved = billRepository.saveAndFlush(bill);
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.ARCHIVED, actor,
+            "Conta arquivada; pendências deixaram os dashboards e o histórico foi preservado.", previous, snapshot(saved));
+        return BillResponse.from(saved);
+    }
+
+    @Transactional
+    public BillResponse unarchive(UUID ownerId, UUID billId) {
+        Bill bill = findOwned(ownerId, billId);
+        if (!bill.isArchived()) return BillResponse.from(bill);
+        User actor = userService.getEntity(ownerId);
+        String previous = snapshot(bill);
+        bill.unarchive();
+        Bill saved = billRepository.saveAndFlush(bill);
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.UNARCHIVED, actor,
+            "Conta desarquivada; parcelas pendentes voltaram aos dashboards.", previous, snapshot(saved));
         return BillResponse.from(saved);
     }
 
@@ -176,7 +218,7 @@ public class BillService {
         }
         User actor = userService.getEntity(userId);
         String previous = snapshot(bill);
-        auditService.record(AuditEntityType.BILL, billId, AuditAction.DELETED, actor,
+        auditService.record(AuditEntityType.BILL, billId, AuditAction.DELETED, actor, bill.getOwner().getId(),
             "Conta e suas parcelas foram excluídas.", previous, "Registro excluído; histórico de auditoria preservado.");
         billRepository.delete(bill);
     }
@@ -185,23 +227,48 @@ public class BillService {
     public InstallmentResponse pay(UUID ownerId, UUID installmentId) {
         Installment installment = installmentRepository.findByIdAndBillOwnerId(installmentId, ownerId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Parcela não encontrada."));
-        if (!installment.getBill().isApproved()) {
+        Bill bill = installment.getBill();
+        ensureActive(bill);
+        if (!bill.isApproved()) {
             throw new ApiException(HttpStatus.CONFLICT, "A conta ainda não foi aprovada.");
         }
         if (installment.getStatus() == InstallmentStatus.PAID) {
             return InstallmentResponse.from(installment);
         }
-        Bill bill = installment.getBill();
         String previous = snapshot(bill);
         installment.markPaid();
         if (bill.getRecurrence() != RecurrenceType.NONE && bill.getTotalInstallments() == null) {
-            Installment next = new Installment(bill, installment.getNumber() + 1,
-                bill.getRecurrence().nextDate(installment.getDueDate()), bill.getAmount());
-            bill.getInstallments().add(next);
+            int nextNumber = installment.getNumber() + 1;
+            boolean nextExists = bill.getInstallments().stream().anyMatch(item -> item.getNumber() == nextNumber);
+            if (!nextExists) {
+                Installment next = new Installment(bill, nextNumber,
+                    bill.getRecurrence().nextDate(installment.getDueDate()), bill.getAmount());
+                bill.getInstallments().add(next);
+            }
         }
         User actor = userService.getEntity(ownerId);
         auditService.record(AuditEntityType.BILL, bill.getId(), AuditAction.PAID, actor,
             "Pagamento da parcela #" + installment.getNumber() + " da conta " + bill.getName() + " registrado.",
+            previous, snapshot(bill));
+        return InstallmentResponse.from(installment);
+    }
+
+    @Transactional
+    public InstallmentResponse reversePayment(UUID ownerId, UUID installmentId) {
+        Installment installment = installmentRepository.findByIdAndBillOwnerId(installmentId, ownerId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Parcela não encontrada."));
+        Bill bill = installment.getBill();
+        ensureActive(bill);
+        if (installment.getStatus() == InstallmentStatus.PENDING) return InstallmentResponse.from(installment);
+        String previous = snapshot(bill);
+        installment.reversePayment();
+        if (bill.getRecurrence() != RecurrenceType.NONE && bill.getTotalInstallments() == null) {
+            int nextNumber = installment.getNumber() + 1;
+            bill.getInstallments().removeIf(item -> item.getNumber() == nextNumber && item.getStatus() == InstallmentStatus.PENDING);
+        }
+        User actor = userService.getEntity(ownerId);
+        auditService.record(AuditEntityType.BILL, bill.getId(), AuditAction.PAYMENT_REVERSED, actor,
+            "Pagamento da parcela #" + installment.getNumber() + " da conta " + bill.getName() + " estornado.",
             previous, snapshot(bill));
         return InstallmentResponse.from(installment);
     }
@@ -231,6 +298,7 @@ public class BillService {
             }
             throw new ApiException(HttpStatus.NOT_FOUND, "Conta não encontrada.");
         }
+        ensureActive(bill);
         return bill;
     }
 
@@ -250,6 +318,12 @@ public class BillService {
             throw new ApiException(HttpStatus.NOT_FOUND, "Solicitação de transferência não encontrada.");
         }
         return bill;
+    }
+
+    private void ensureActive(Bill bill) {
+        if (bill.isArchived()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Desarquive a conta antes de alterar seus dados ou pagamentos.");
+        }
     }
 
     private void generateInitialInstallments(Bill bill) {
@@ -323,6 +397,7 @@ public class BillService {
             + "\nPrimeiro vencimento: " + bill.getFirstDueDate() + "\nRecorrência: " + bill.getRecurrence()
             + "\nTotal de parcelas: " + (bill.getTotalInstallments() == null ? "contínuas" : bill.getTotalInstallments())
             + "\nProprietário: " + bill.getOwner().getName()
+            + "\nArquivamento: " + (bill.getArchivedAt() == null ? "ativo" : bill.getArchivedAt())
             + (bill.getTransferRecipient() == null ? "" : "\nDestinatário da transferência: "
                 + bill.getTransferRecipient().getName() + "\nStatus da transferência: " + bill.getTransferStatus())
             + (installments.isBlank() ? "" : "\n" + installments);

@@ -8,9 +8,9 @@ import dev.sanadev.financas.user.User;
 import dev.sanadev.financas.user.UserRepository;
 import dev.sanadev.financas.user.UserService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -24,11 +24,14 @@ public class DashboardService {
     private final InstallmentRepository installmentRepository;
     private final UserRepository userRepository;
     private final UserService userService;
+    private final Clock clock;
 
-    public DashboardService(InstallmentRepository installmentRepository, UserRepository userRepository, UserService userService) {
+    public DashboardService(InstallmentRepository installmentRepository, UserRepository userRepository, UserService userService,
+                            Clock clock) {
         this.installmentRepository = installmentRepository;
         this.userRepository = userRepository;
         this.userService = userService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +55,7 @@ public class DashboardService {
                 List<Installment> userInstallments = byUser.getOrDefault(user.getId(), List.of());
                 return new UserSummaryResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(),
                     pending(userInstallments), overdue(userInstallments), userInstallments.stream()
-                        .filter(item -> item.getStatus() == InstallmentStatus.PENDING).count());
+                        .filter(item -> item.getStatus() == InstallmentStatus.PENDING && !item.getBill().isArchived()).count());
             }).toList();
         return new AdminDashboardResponse(users.size(), pending(installments), overdue(installments),
             paidThisMonth(installments), summaries);
@@ -60,24 +63,26 @@ public class DashboardService {
 
     private DashboardResponse summary(List<Installment> installments) {
         List<InstallmentResponse> upcoming = installments.stream()
-            .filter(item -> item.getStatus() == InstallmentStatus.PENDING)
+            .filter(item -> item.getStatus() == InstallmentStatus.PENDING && !item.getBill().isArchived())
             .sorted(Comparator.comparing(Installment::getDueDate).thenComparingInt(Installment::getNumber))
             .limit(8).map(InstallmentResponse::from).toList();
-        long pendingCount = installments.stream().filter(item -> item.getStatus() == InstallmentStatus.PENDING).count();
+        long pendingCount = installments.stream()
+            .filter(item -> item.getStatus() == InstallmentStatus.PENDING && !item.getBill().isArchived()).count();
         long overdueCount = installments.stream().filter(this::isOverdue).count();
         return new DashboardResponse(pending(installments), pendingThisMonth(installments), overdue(installments),
             paidThisMonth(installments), pendingCount, overdueCount, upcoming);
     }
 
     private BigDecimal pending(List<Installment> installments) {
-        return installments.stream().filter(item -> item.getStatus() == InstallmentStatus.PENDING)
+        return installments.stream()
+            .filter(item -> item.getStatus() == InstallmentStatus.PENDING && !item.getBill().isArchived())
             .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private BigDecimal pendingThisMonth(List<Installment> installments) {
-        YearMonth currentMonth = YearMonth.now();
+        YearMonth currentMonth = YearMonth.now(clock);
         return installments.stream()
-            .filter(item -> item.getStatus() == InstallmentStatus.PENDING
+            .filter(item -> item.getStatus() == InstallmentStatus.PENDING && !item.getBill().isArchived()
                 && YearMonth.from(item.getDueDate()).equals(currentMonth))
             .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -88,13 +93,15 @@ public class DashboardService {
     }
 
     private BigDecimal paidThisMonth(List<Installment> installments) {
-        YearMonth currentMonth = YearMonth.now();
+        YearMonth currentMonth = YearMonth.now(clock);
         return installments.stream()
-            .filter(item -> item.getPaidAt() != null && YearMonth.from(item.getPaidAt().atZone(ZoneId.systemDefault())).equals(currentMonth))
+            .filter(item -> item.getPaidAt() != null
+                && YearMonth.from(item.getPaidAt().atZone(clock.getZone())).equals(currentMonth))
             .map(Installment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private boolean isOverdue(Installment installment) {
-        return installment.getStatus() == InstallmentStatus.PENDING && installment.getDueDate().isBefore(LocalDate.now());
+        return installment.getStatus() == InstallmentStatus.PENDING && !installment.getBill().isArchived()
+            && installment.getDueDate().isBefore(LocalDate.now(clock));
     }
 }

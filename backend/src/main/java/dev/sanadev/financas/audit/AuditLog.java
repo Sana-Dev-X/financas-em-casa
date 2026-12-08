@@ -37,6 +37,8 @@ public class AuditLog {
     @Column(nullable = false, length = 120)
     private String actorName;
 
+    private UUID ownerId;
+
     @Column(nullable = false, length = 500)
     private String summary;
 
@@ -55,12 +57,13 @@ public class AuditLog {
     }
 
     public AuditLog(AuditEntityType entityType, UUID entityId, AuditAction action, UUID actorId, String actorName,
-                    String summary, String previousValues, String currentValues) {
+                    UUID ownerId, String summary, String previousValues, String currentValues) {
         this.entityType = entityType;
         this.entityId = entityId;
         this.action = action;
         this.actorId = actorId;
         this.actorName = actorName;
+        this.ownerId = ownerId;
         this.summary = summary;
         this.previousValues = previousValues;
         this.currentValues = currentValues;
@@ -75,6 +78,7 @@ public class AuditLog {
     public AuditAction getAction() { return action; }
     public UUID getActorId() { return actorId; }
     public String getActorName() { return actorName; }
+    public UUID getOwnerId() { return ownerId; }
     public String getSummary() { return summary; }
     public String getPreviousValues() { return previousValues; }
     public String getCurrentValues() { return currentValues; }

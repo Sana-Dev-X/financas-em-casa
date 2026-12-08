@@ -27,6 +27,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no arquivo .env}
       JWT_ISSUER: ${JWT_ISSUER:-financas-em-casa-api}
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-120}
+      APP_TIME_ZONE: ${APP_TIME_ZONE:-America/Sao_Paulo}
       APP_ADMIN_NAME: ${APP_ADMIN_NAME:-Administrador}
       APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@financasemcasa.dev}
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Defina APP_ADMIN_PASSWORD no arquivo .env}

@@ -1,6 +1,6 @@
 <section class="page-heading">
   <div><p class="eyebrow">ENTRADAS</p><h1>Receitas e salário</h1><p>Registre entradas pontuais ou mensais para acompanhar seu saldo.</p></div>
-  <button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova receita' }}</button>
+  <div class="page-actions"><button class="secondary-button" (click)="showDeletedHistory.set(true)">Registros excluídos</button><button class="primary-button" (click)="showForm() ? closeForm() : openCreate()">{{ showForm() ? '× Fechar' : '+ Nova receita' }}</button></div>
 </section>
 @if (notice()) { <div class="notice">{{ notice() }}</div> }
 @if (error()) { <div class="alert">{{ error() }}</div> }
@@ -40,7 +40,7 @@
       <th [attr.aria-sort]="ariaSort('status')"><button class="sort-button" (click)="sortBy('status')">STATUS <span>{{ sortIcon('status') }}</span></button></th><th></th>
     </tr></thead><tbody>
       @for (income of filteredIncomes(); track income.id) {
-        <tr><td><strong>{{ income.description }}</strong></td><td>{{ income.type === 'SALARY' ? 'Salário' : 'Outra entrada' }}</td><td>{{ income.receiptDate | date:'dd/MM/yyyy' }}</td><td>{{ income.recurrence === 'MONTHLY' ? 'Mensal' : 'Única' }}</td><td class="amount">{{ income.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="income.received">{{ income.received ? 'Recebida' : 'Prevista' }}</span>@if (income.receivedAt) {<small class="received-date"> em {{ income.receivedAt | date:'dd/MM/yyyy' }}</small>}</td><td><div class="row-actions">@if (!income.received) {<button class="small-button" [disabled]="busyId() === income.id" (click)="receive(income)">Marcar recebida</button>}<button class="small-button" (click)="edit(income)">Editar</button><button class="small-button" (click)="openHistory(income)">Histórico</button><button class="danger-link" (click)="delete(income)">Excluir</button></div></td></tr>
+        <tr><td><strong>{{ income.description }}</strong></td><td>{{ income.type === 'SALARY' ? 'Salário' : 'Outra entrada' }}</td><td>{{ income.receiptDate | date:'dd/MM/yyyy' }}</td><td>{{ income.recurrence === 'MONTHLY' ? 'Mensal' : 'Única' }}</td><td class="amount">{{ income.amount | currency:'BRL' }}</td><td><span class="status" [class.paid]="income.received">{{ income.received ? 'Recebida' : 'Prevista' }}</span>@if (income.receivedAt) {<small class="received-date"> em {{ income.receivedAt | date:'dd/MM/yyyy' }}</small>}</td><td><div class="row-actions">@if (!income.received) {<button class="small-button" [disabled]="busyId() === income.id" (click)="receive(income)">Marcar recebida</button>} @else {<button class="small-button" [disabled]="busyId() === income.id" (click)="reverse(income)">Estornar</button>}<button class="small-button" (click)="edit(income)">Editar</button><button class="small-button" (click)="openHistory(income)">Histórico</button><button class="danger-link" (click)="delete(income)">Excluir</button></div></td></tr>
       }
     </tbody></table></div>
   } @else if (incomes().length) { <div class="empty-state"><span>⌕</span><h3>Nenhuma receita no período</h3><p>Ajuste ou limpe as datas para ampliar a consulta.</p><button class="secondary-button" (click)="clearPeriod()">Limpar período</button></div> }
@@ -48,4 +48,7 @@
 </section>
 @if (historyIncome(); as income) {
   <app-audit-trail [title]="'Histórico · ' + income.description" [logs]="auditLogs()" [loading]="historyLoading()" [error]="historyError()" (closed)="closeHistory()" />
+}
+@if (showDeletedHistory()) {
+  <app-deleted-history entityType="INCOME" (closed)="showDeletedHistory.set(false)" />
 }

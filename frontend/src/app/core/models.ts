@@ -8,7 +8,17 @@ export type IncomeType = 'SALARY' | 'OTHER';
 export type IncomeRecurrence = 'NONE' | 'MONTHLY';
 export type IncomeEditScope = 'OCCURRENCE' | 'SERIES';
 export type AuditAction = 'UPDATED' | 'DELETED' | 'PAID' | 'RECEIVED'
-  | 'TRANSFER_REQUESTED' | 'TRANSFER_APPROVED' | 'TRANSFER_REJECTED';
+  | 'TRANSFER_REQUESTED' | 'TRANSFER_APPROVED' | 'TRANSFER_REJECTED'
+  | 'ARCHIVED' | 'UNARCHIVED' | 'PAYMENT_REVERSED' | 'RECEIPT_REVERSED';
+export type BillVisibility = 'ACTIVE' | 'ARCHIVED' | 'ALL';
+export type AuditEntityType = 'BILL' | 'INCOME';
+
+export interface DeletedAuditEntry {
+  entityId: string;
+  deletedAt: string;
+  deletedBy: string;
+  summary: string;
+}
 
 export interface AuditLog {
   id: string;
@@ -74,6 +84,7 @@ export interface Bill {
   transferStatus: TransferStatus | null;
   transferRequestedAt: string | null;
   transferRespondedAt: string | null;
+  archivedAt: string | null;
   installments: Installment[];
 }
 
